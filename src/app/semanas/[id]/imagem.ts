@@ -1,6 +1,7 @@
 // Desenha a escala da semana em PNG 1080×1350 (retrato), fundo branco com vermelho, para o WhatsApp.
 // Roda no navegador (canvas). Conteúdo grande → duas colunas → letras menores, até caber.
 import type { Semana } from "@/lib/escala/sorteio.ts";
+import { periodo, rotuloLongo } from "@/lib/escala/datas.ts";
 
 export const LARGURA = 1080;
 export const ALTURA = 1350;
@@ -10,16 +11,21 @@ const PRETO = "#111111";
 const CINZA = "#5A5A5A";
 
 type Linha = { rotulo: string; nome: string | null };
-type Bloco = { titulo: string; turnos: { turno: string; vagas: Linha[] }[] };
+// dia: nos eventos, o primeiro bloco de cada dia leva o rótulo do dia ("SEXTA, 11/12").
+type Bloco = { titulo: string; dia?: string; turnos: { turno: string; vagas: Linha[] }[] };
 
-/** Agrupa cultos seguidos com o mesmo título (igual ao texto do WhatsApp). */
+/** Agrupa cultos seguidos com o mesmo título (igual ao texto do WhatsApp); eventos separam por dia. */
 function blocos(semana: Semana, nome: (id: string) => string | undefined): Bloco[] {
+  const evento = semana.tipo === "evento";
   const r: Bloco[] = [];
+  let ultimaData: string | undefined;
   for (const c of semana.cultos) {
     const linhas = c.vagas.map((v) => ({ rotulo: v.rotulo, nome: v.pessoaId ? (nome(v.pessoaId) ?? "—") : null }));
+    const novoDia = evento && !!c.data && c.data !== ultimaData;
+    if (novoDia) ultimaData = c.data;
     const ultimo = r[r.length - 1];
-    if (ultimo && ultimo.titulo === c.titulo) ultimo.turnos.push({ turno: c.turno, vagas: linhas });
-    else r.push({ titulo: c.titulo, turnos: [{ turno: c.turno, vagas: linhas }] });
+    if (!novoDia && ultimo && ultimo.titulo === c.titulo) ultimo.turnos.push({ turno: c.turno, vagas: linhas });
+    else r.push({ titulo: c.titulo, ...(novoDia ? { dia: rotuloLongo(c.data!).toUpperCase() } : {}), turnos: [{ turno: c.turno, vagas: linhas }] });
   }
   return r;
 }
@@ -37,7 +43,7 @@ const ALTURA_LINHA_TITULO = 1.15;
 
 function alturaBloco(b: Bloco, s: number, linhasTitulo: number): number {
   const t = tam(s);
-  let h = linhasTitulo * t.titulo * ALTURA_LINHA_TITULO + t.respiro;
+  let h = (b.dia ? t.turno * 1.9 : 0) + linhasTitulo * t.titulo * ALTURA_LINHA_TITULO + t.respiro;
   for (const tu of b.turnos) {
     if (tu.turno) h += t.turno + t.respiro;
     h += tu.vagas.length * t.linha + t.respiro;
@@ -45,11 +51,17 @@ function alturaBloco(b: Bloco, s: number, linhasTitulo: number): number {
   return h + t.entreBlocos;
 }
 
-/** Divide os blocos em 2 colunas, mantendo a ordem, com a coluna mais alta o menor possível. */
-function duasColunas(hs: number[]): [number, number] {
+/**
+ * Divide os blocos em 2 colunas, mantendo a ordem, com a coluna mais alta o menor possível.
+ * pode(i): se a 2ª coluna pode começar no bloco i (nos eventos, só no início de um dia, para
+ * nenhuma coluna começar sem dizer de que dia é). Sem nenhum corte permitido, aceita qualquer um.
+ */
+function duasColunas(hs: number[], pode: (i: number) => boolean = () => true): [number, number] {
+  const algumPermitido = hs.some((_, i) => i > 0 && pode(i));
   let melhor = hs.length;
   let menor = Infinity;
   for (let corte = 1; corte < hs.length; corte++) {
+    if (algumPermitido && !pode(corte)) continue;
     const a = hs.slice(0, corte).reduce((x, y) => x + y, 0);
     const b = hs.slice(corte).reduce((x, y) => x + y, 0);
     if (Math.max(a, b) < menor) {
@@ -120,6 +132,12 @@ export async function desenharEscala(
   ctx.font = f(800, 58);
   ctx.fillText(cortar(ctx, semana.titulo.toUpperCase(), LARGURA - 2 * M), M, y);
   y += 70;
+  if (semana.tipo === "evento" && semana.inicio) {
+    ctx.fillStyle = PRETO;
+    ctx.font = f(700, 30);
+    ctx.fillText(periodo(semana.inicio, semana.fim), M, y);
+    y += 42;
+  }
   if (semana.referencia.trim()) {
     ctx.fillStyle = VERMELHO;
     ctx.font = f(700, 30);
@@ -154,7 +172,7 @@ export async function desenharEscala(
     const titulos = titulosDe(s, largura);
     const hs = bs.map((b, i) => alturaBloco(b, s, titulos[i].length));
     if (colunas === 1) return { cabe: hs.reduce((a, b) => a + b, 0) <= disponivel, corte: bs.length };
-    const [corte, alto] = duasColunas(hs);
+    const [corte, alto] = duasColunas(hs, (i) => semana.tipo !== "evento" || !!bs[i].dia);
     return { cabe: alto <= disponivel, corte };
   };
   const maiorEscala = (colunas: number) => {
@@ -183,6 +201,20 @@ export async function desenharEscala(
     const col = colunas === 2 && i >= corte ? 1 : 0;
     if (col === 1 && i === corte) y = inicioY;
     const x = M + col * (larguraCol + gap);
+
+    // Eventos: faixa vermelha com o dia ("SEXTA, 11/12") antes do primeiro culto do dia.
+    if (b.dia) {
+      const alt = t.turno * 1.35;
+      ctx.font = f(800, t.turno * 0.85);
+      const larg = ctx.measureText(b.dia).width + 28 * s;
+      ctx.fillStyle = VERMELHO;
+      ctx.beginPath();
+      ctx.roundRect(x, y, Math.min(larg, larguraCol), alt, alt / 2);
+      ctx.fill();
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillText(cortar(ctx, b.dia, larguraCol - 28 * s), x + 14 * s, y + (alt - t.turno * 0.85) / 2);
+      y += t.turno * 1.9;
+    }
 
     const linhasTitulo = titulos[i];
     const alturaTitulo = linhasTitulo.length * t.titulo * ALTURA_LINHA_TITULO;

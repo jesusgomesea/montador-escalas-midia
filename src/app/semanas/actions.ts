@@ -8,6 +8,7 @@ import {
   comoPessoas,
   criarSemana,
   criarVoluntario,
+  duplicarSemana,
   fecharSemanaEAtualizarHistorico,
   lerHistorico,
   lerSemana,
@@ -93,6 +94,20 @@ export async function apagar(id: string): Promise<{ ok: false; erro: string } | 
   redirect("/");
 }
 
+/** Cria a próxima semana (ou uma cópia do evento) com a mesma estrutura e abre ela. */
+export async function duplicar(id: string): Promise<{ ok: false; erro: string } | void> {
+  let novoId: string;
+  try {
+    const u = await exigirPermissao("escala", "editar");
+    const r = await lerSemana(id);
+    if (!r) throw new Error("Semana não encontrada");
+    novoId = (await duplicarSemana(r.dados, u.usuario)).id;
+  } catch (e) {
+    return { ok: false, erro: (e as Error).message };
+  }
+  redirect(`/semanas/${novoId}`);
+}
+
 export async function salvarModelo(id: string, nome: string): Promise<{ ok: boolean; erro?: string }> {
   try {
     await exigirPermissao("modelo", "criar");
@@ -120,11 +135,15 @@ export async function novaSemana(_: EstadoNovaSemana, form: FormData): Promise<E
   let id: string;
   try {
     const u = await exigirPermissao("escala", "editar");
+    const tipo = form.get("tipo") === "evento" ? "evento" : "semana";
     const s = await criarSemana(
       {
+        tipo,
         titulo: String(form.get("titulo") ?? ""),
         referencia: String(form.get("referencia") ?? ""),
         versiculo: String(form.get("versiculo") ?? ""),
+        inicio: String(form.get("inicio") ?? ""),
+        fim: tipo === "evento" ? String(form.get("fim") ?? "") : undefined,
         modeloId: String(form.get("modeloId") ?? "") || undefined,
       },
       u.usuario,

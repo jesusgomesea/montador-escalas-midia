@@ -5,9 +5,10 @@ import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import type { Funcao, Voluntario } from "@/lib/dados/escala.ts";
 import { DIAS, type Operacao, type SemanaDoc } from "@/lib/escala/operacoes.ts";
+import { dataNaSemana, ddmm, diasEntre, rotuloCurto, rotuloLongo } from "@/lib/escala/datas.ts";
 import { faz, textoWhatsApp, type Culto } from "@/lib/escala/sorteio.ts";
 import { SeloStatus } from "../../selo-status";
-import { adicionarVoluntario, apagar, fechar, operar, publicar, salvarModelo, type Resultado } from "../actions";
+import { adicionarVoluntario, apagar, duplicar, fechar, operar, publicar, salvarModelo, type Resultado } from "../actions";
 import { desenharEscala } from "./imagem";
 
 export type Permissoes = {
@@ -31,6 +32,11 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, per
   const [pendente, iniciar] = useTransition();
 
   const fechada = semana.status === "fechada";
+  const evento = semana.tipo === "evento";
+  const diasEvento = useMemo(
+    () => (evento && semana.inicio && semana.fim ? diasEntre(semana.inicio, semana.fim) : undefined),
+    [evento, semana.inicio, semana.fim],
+  );
   const podeEditar = perm.editar && !fechada;
   const ativos = useMemo(() => voluntarios.filter((v) => v.ativo), [voluntarios]);
   const nome = useMemo(() => new Map(voluntarios.map((v) => [v.id, v.nome])), [voluntarios]);
@@ -98,6 +104,7 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, per
             rotuloAcessivel="Versículo"
           />
         </div>
+        <Datas semana={semana} desativado={!podeEditar} exec={exec} />
         <label className="flex items-center gap-2 text-sm font-medium">
           <input
             type="checkbox"
@@ -121,7 +128,7 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, per
       {/* ───── Cultos ───── */}
       <section className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-lg font-black">Cultos</h2>
+          <h2 className="text-lg font-black">{evento ? "Programação" : "Cultos"}</h2>
           {perm.sortear && semana.status === "rascunho" && (
             <button
               className="botao"
@@ -131,26 +138,48 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, per
                 if (!preenchidas || confirm("Sortear de novo todas as vagas que não estão travadas (🔒)?")) exec({ tipo: "sortear" });
               }}
             >
-              🎲 Sortear semana
+              🎲 Sortear {evento ? "evento" : "semana"}
             </button>
           )}
         </div>
-        {semana.cultos.length === 0 && <p className="text-sm opacity-70">Nenhum culto ainda. Adicione o primeiro abaixo.</p>}
-        {semana.cultos.map((c, i) => (
-          <CartaoCulto
-            key={c.id}
-            culto={c}
-            primeiro={i === 0}
-            ultimo={i === semana.cultos.length - 1}
-            ativos={ativos}
-            nome={nome}
-            funcoes={funcoes}
-            podeEditar={podeEditar}
-            podeSortear={perm.sortear && !fechada}
-            exec={exec}
+        {semana.cultos.length === 0 && (
+          <p className="text-sm text-suave">{evento ? "Nenhuma programação ainda. Adicione a primeira abaixo, escolhendo o dia." : "Nenhum culto ainda. Adicione o primeiro abaixo."}</p>
+        )}
+        {semana.cultos.map((c, i) => {
+          const anterior = semana.cultos[i - 1];
+          const proximo = semana.cultos[i + 1];
+          const abreDia = evento && !!c.data && c.data !== anterior?.data;
+          return (
+            <div key={c.id} className="flex flex-col gap-3">
+              {abreDia && (
+                <h3 className="mt-2 flex items-center gap-2 text-sm font-black tracking-wide text-marca uppercase">
+                  <span className="h-0.5 w-6 rounded bg-marca" aria-hidden="true" />
+                  {rotuloLongo(c.data!)}
+                </h3>
+              )}
+              <CartaoCulto
+                culto={c}
+                primeiro={!anterior || (evento && anterior.data !== c.data)}
+                ultimo={!proximo || (evento && proximo.data !== c.data)}
+                ativos={ativos}
+                nome={nome}
+                funcoes={funcoes}
+                diasEvento={diasEvento}
+                inicioSemana={evento ? undefined : semana.inicio}
+                podeEditar={podeEditar}
+                podeSortear={perm.sortear && !fechada}
+                exec={exec}
+              />
+            </div>
+          );
+        })}
+        {podeEditar && (
+          <NovoCulto
+            diasEvento={diasEvento}
+            inicioSemana={evento ? undefined : semana.inicio}
+            aoAdicionar={(titulo, turno, dia, data) => exec({ tipo: "addCulto", titulo, turno, dia, ...(data ? { data } : {}) })}
           />
-        ))}
-        {podeEditar && <NovoCulto aoAdicionar={(titulo, turno, dia) => exec({ tipo: "addCulto", titulo, turno, dia })} />}
+        )}
       </section>
 
       {/* ───── Troca ───── */}
@@ -183,6 +212,21 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, per
             }}
           >
             Fechar semana
+          </button>
+        )}
+        {perm.editar && semana.cultos.length > 0 && (
+          <button
+            className="botao-secundario"
+            disabled={pendente}
+            title={evento ? "Cria um novo evento com a mesma programação e vagas, sem pessoas" : "Cria a semana seguinte com os mesmos cultos e vagas, sem pessoas"}
+            onClick={() =>
+              iniciar(async () => {
+                const r = await duplicar(semana.id);
+                if (r) setAviso({ texto: r.erro });
+              })
+            }
+          >
+            {evento ? "Duplicar evento" : "Criar próxima semana igual"}
           </button>
         )}
         {perm.criarModelo && semana.cultos.length > 0 && (
@@ -314,6 +358,8 @@ function CartaoCulto(props: {
   ativos: Voluntario[];
   nome: Map<string, string>;
   funcoes: Funcao[];
+  diasEvento?: string[]; // evento: os dias possíveis
+  inicioSemana?: string; // semana com data: mostra a data ao lado do dia da semana
   podeEditar: boolean;
   podeSortear: boolean;
   exec: (op: Operacao) => void;
@@ -342,19 +388,14 @@ function CartaoCulto(props: {
           aoSalvar={(turno) => exec({ tipo: "editarCulto", cultoId: c.id, campos: { turno } })}
           rotuloAcessivel="Turno"
         />
-        <select
-          value={c.dia}
-          disabled={!podeEditar}
-          aria-label="Dia da semana"
-          className="campo"
-          onChange={(e) => exec({ tipo: "editarCulto", cultoId: c.id, campos: { dia: +e.target.value } })}
-        >
-          {DIAS.map((d, i) => (
-            <option key={d} value={i}>
-              {d}
-            </option>
-          ))}
-        </select>
+        <SeletorDia
+          diasEvento={props.diasEvento}
+          inicioSemana={props.inicioSemana}
+          dia={c.dia}
+          data={c.data}
+          desativado={!podeEditar}
+          aoMudar={(campos) => exec({ tipo: "editarCulto", cultoId: c.id, campos })}
+        />
         {podeEditar && (
           <div className="flex gap-1">
             <BotaoIcone titulo="Subir" desativado={props.primeiro} aoClicar={() => exec({ tipo: "moverCulto", cultoId: c.id, direcao: -1 })}>
@@ -544,41 +585,142 @@ function BotaoIcone(props: { titulo: string; aoClicar: () => void; desativado?: 
   );
 }
 
-function NovoCulto({ aoAdicionar }: { aoAdicionar: (titulo: string, turno: string, dia: number) => void }) {
+/** Datas da escala: período do evento, ou início da semana (opcional, mostra as datas nos cultos). */
+function Datas({ semana, desativado, exec }: { semana: SemanaDoc; desativado: boolean; exec: (op: Operacao) => void }) {
+  if (semana.tipo === "evento")
+    return (
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="rotulo">
+          Primeiro dia
+          <input
+            type="date"
+            value={semana.inicio ?? ""}
+            disabled={desativado}
+            className="campo"
+            onChange={(e) => e.target.value && exec({ tipo: "editarSemana", campos: { inicio: e.target.value, fim: semana.fim } })}
+          />
+        </label>
+        <label className="rotulo">
+          Último dia
+          <input
+            type="date"
+            value={semana.fim ?? ""}
+            min={semana.inicio}
+            disabled={desativado}
+            className="campo"
+            onChange={(e) => e.target.value && exec({ tipo: "editarSemana", campos: { inicio: semana.inicio, fim: e.target.value } })}
+          />
+        </label>
+      </div>
+    );
+  return (
+    <label className="rotulo sm:max-w-xs">
+      Início da semana <span className="font-normal text-suave">(opcional — mostra a data de cada culto)</span>
+      <input
+        type="date"
+        value={semana.inicio ?? ""}
+        disabled={desativado}
+        className="campo"
+        onChange={(e) => exec({ tipo: "editarSemana", campos: { inicio: e.target.value } })}
+      />
+    </label>
+  );
+}
+
+/** Dia do culto: dias do evento (com data) ou dia da semana (com a data, se a semana tiver início). */
+function SeletorDia(props: {
+  diasEvento?: string[];
+  inicioSemana?: string;
+  dia: number;
+  data?: string;
+  desativado?: boolean;
+  aoMudar: (campos: { dia?: number; data?: string }) => void;
+}) {
+  if (props.diasEvento)
+    return (
+      <select
+        value={props.data ?? ""}
+        disabled={props.desativado}
+        aria-label="Dia do evento"
+        className="campo"
+        onChange={(e) => e.target.value && props.aoMudar({ data: e.target.value })}
+      >
+        {!props.data && <option value="">Escolha o dia…</option>}
+        {props.diasEvento.map((d) => (
+          <option key={d} value={d}>
+            {rotuloCurto(d)}
+          </option>
+        ))}
+      </select>
+    );
+  return (
+    <select value={props.dia} disabled={props.desativado} aria-label="Dia da semana" className="campo" onChange={(e) => props.aoMudar({ dia: +e.target.value })}>
+      {DIAS.map((d, i) => {
+        const data = dataNaSemana(props.inicioSemana, i);
+        return (
+          <option key={d} value={i}>
+            {d}
+            {data ? ` ${ddmm(data)}` : ""}
+          </option>
+        );
+      })}
+    </select>
+  );
+}
+
+function NovoCulto({
+  diasEvento,
+  inicioSemana,
+  aoAdicionar,
+}: {
+  diasEvento?: string[];
+  inicioSemana?: string;
+  aoAdicionar: (titulo: string, turno: string, dia: number, data?: string) => void;
+}) {
   const [titulo, setTitulo] = useState("");
   const [turno, setTurno] = useState("");
   const [dia, setDia] = useState(0);
+  const [data, setData] = useState<string | undefined>(diasEvento?.[0]);
+  const evento = !!diasEvento;
   return (
     <form
       className="cartao flex flex-wrap items-end gap-2 border-dashed"
       onSubmit={(e) => {
         e.preventDefault();
         if (!titulo.trim()) return;
-        aoAdicionar(titulo, turno, dia);
+        aoAdicionar(titulo, turno, dia, evento ? (data ?? diasEvento?.[0]) : undefined);
         setTitulo("");
         setTurno("");
       }}
     >
       <label className="rotulo min-w-40 flex-1">
-        Novo culto
-        <input value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ex.: Culto da Família" className="campo" />
+        {evento ? "Nova programação" : "Novo culto"}
+        <input
+          value={titulo}
+          onChange={(e) => setTitulo(e.target.value)}
+          placeholder={evento ? "Ex.: Plenária, Culto de abertura" : "Ex.: Culto da Família"}
+          className="campo"
+        />
       </label>
       <label className="rotulo w-40">
-        Turno
+        {evento ? "Horário" : "Turno"}
         <input value={turno} onChange={(e) => setTurno(e.target.value)} placeholder="Ex.: 9h" className="campo" />
       </label>
       <label className="rotulo">
         Dia
-        <select value={dia} onChange={(e) => setDia(+e.target.value)} className="campo">
-          {DIAS.map((d, i) => (
-            <option key={d} value={i}>
-              {d}
-            </option>
-          ))}
-        </select>
+        <SeletorDia
+          diasEvento={diasEvento}
+          inicioSemana={inicioSemana}
+          dia={dia}
+          data={data ?? diasEvento?.[0]}
+          aoMudar={(c) => {
+            if (c.data) setData(c.data);
+            if (c.dia !== undefined) setDia(c.dia);
+          }}
+        />
       </label>
       <button type="submit" className="botao" disabled={!titulo.trim()}>
-        + Culto
+        + {evento ? "Programação" : "Culto"}
       </button>
     </form>
   );
@@ -626,7 +768,7 @@ function ImagemEscala({ semana, nome }: { semana: SemanaDoc; nome: (id: string) 
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [gerando, setGerando] = useState(false);
   const [versao, setVersao] = useState<string | null>(null); // semana usada na imagem atual
-  const atual = JSON.stringify([semana.titulo, semana.referencia, semana.versiculo, semana.cultos]);
+  const atual = JSON.stringify([semana.titulo, semana.referencia, semana.versiculo, semana.inicio, semana.fim, semana.cultos]);
   const desatualizada = url !== null && versao !== atual;
 
   async function gerar() {
