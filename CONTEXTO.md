@@ -31,7 +31,7 @@
 6. ~~GitHub + Netlify.~~ No ar. Falta: teste com 2–3 líderes.
 
 ## Evolução (autonomia dada em 28/11; desenvolvido na branch `evolucao`, validar antes de ir para `main`)
-Tudo abaixo está **feito e testado** na branch `evolucao` (34 testes automáticos + teste no navegador):
+Tudo abaixo está **feito e testado** na branch `evolucao` (35 testes automáticos + teste no navegador):
 - ✅ **Eventos** (conferência, acampamento…): "+ Novo evento" com nome e primeiro/último dia; programação por dia, sempre em ordem; mover entre dias; sortear, trocas, publicar, fechar como na semana. Texto do WhatsApp com o período e um título por dia; imagem com faixas vermelhas por dia (a 2ª coluna só começa no início de um dia). Painel com "Próximos eventos" e "Eventos anteriores".
 - ✅ **Datas reais na semana**: "Início da semana" (opcional); os dias mostram a data ("Quarta 09/12"); o painel mostra "06/12 a 12/12".
 - ✅ **Criar próxima semana igual** / **Duplicar evento**: mesma estrutura e vagas, sem pessoas, sem marcados, 7 dias depois.
@@ -51,8 +51,7 @@ Tudo abaixo está **feito e testado** na branch `evolucao` (34 testes automátic
 
 Roteiro do voluntário: em Voluntários, cadastre a pessoa → em Usuários, "+ Nova conta" com papel Voluntário e o nome dela → entre com essa conta no celular → marque "Posso" numa escala em rascunho → publique uma escala com ela → "Não vou poder" → entre como líder e atenda o pedido.
 
-### Decisões que ficaram para você
-- Voluntário pedir troca hoje gera um pedido para o líder. Se preferir que a troca saia automática (sem o líder), é uma mudança pequena.
+- ✅ **Troca automática** (pedido do Eluan): no "Não vou poder", se há alguém marcado no culto que faz a função, troca na hora; senão vira pedido para o líder. Em ambos os casos os líderes recebem aviso no portal (🔔 com contador no topo + "Avisos" no painel, com "Visto"/"Resolver"; somem após 30 dias).
 
 ## Prompt para colar no Claude Code
 "Leia CONTEXTO.md e o código desta pasta. Crie o projeto do portal (Next.js + Better Auth + Prisma + Tailwind v4) com a escala como primeiro módulo, seguindo as decisões. Antes de cada etapa, me explique o que vai acontecer e me pergunte o que importa. Responda em português."

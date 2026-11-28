@@ -7,6 +7,8 @@ import { nomePapel, pode } from "@/lib/auth/permissoes.ts";
 import { listarModelos, listarPedidos, listarSemanas, type ResumoSemana } from "@/lib/dados/escala.ts";
 import { ddmm, hoje, periodo, somarDias } from "@/lib/escala/datas.ts";
 import { NovaSemana } from "./nova-semana";
+import { ListaAvisos } from "./avisos";
+import { avisosNaoLidos } from "./avisos-dados";
 import { SeloStatus } from "./selo-status";
 import { Topo } from "./topo";
 
@@ -31,7 +33,7 @@ async function Painel() {
 }
 
 async function PainelLogado({ u }: { u: Sessao }) {
-  const [escalas, modelos, pedidos] = await Promise.all([listarSemanas(), listarModelos(), listarPedidos()]);
+  const [escalas, modelos, pedidos, avisos] = await Promise.all([listarSemanas(), listarModelos(), listarPedidos(), avisosNaoLidos(u)]);
   // Pedidos de troca esperando o líder, por escala.
   const pendentes = new Map<string, number>();
   for (const p of pedidos) if (p.status === "pendente") pendentes.set(p.semanaId, (pendentes.get(p.semanaId) ?? 0) + 1);
@@ -54,6 +56,8 @@ async function PainelLogado({ u }: { u: Sessao }) {
           </Link>
         </p>
       </div>
+
+      <ListaAvisos avisos={avisos} />
 
       {pode(u, "escala", "editar") && <NovaSemana modelos={modelos.map((m) => ({ id: m.id, nome: m.nome }))} />}
 

@@ -1,6 +1,7 @@
 // Tudo o que se pode fazer numa semana, como funções puras: recebem a semana e devolvem
 // a semana alterada (+ trocas a registrar). O servidor aplica, salva com o ETag e pronto.
 import {
+  faz,
   removerPessoa,
   resortearVaga,
   sortear,
@@ -130,6 +131,25 @@ function vaga(c: Culto, id: string) {
   const v = c.vagas.find((x) => x.id === id);
   if (!v) throw new ErroEscala("Vaga não encontrada");
   return v;
+}
+
+/**
+ * Troca automática pedida pelo voluntário: só acontece se houver um substituto entre os
+ * marcados como disponíveis naquele culto e que faça a função da vaga. Senão, devolve null
+ * (o pedido vai para o líder).
+ */
+export function trocaAutomatica(
+  atual: SemanaDoc,
+  alvo: { cultoId: string; vagaId: string; pessoaId: string },
+  ctx: Contexto,
+): { semana: SemanaDoc; troca: Troca } | null {
+  if (atual.status !== "publicada") return null;
+  const { semana, trocas } = aplicarOperacao(atual, { tipo: "liberarVaga", ...alvo }, ctx);
+  const troca = trocas[0];
+  const entrou = troca?.entrou ? ctx.pessoas.find((p) => p.id === troca.entrou) : undefined;
+  const v = semana.cultos.find((c) => c.id === alvo.cultoId)?.vagas.find((x) => x.id === alvo.vagaId);
+  if (!troca || !entrou || !v || !faz(entrou, v)) return null;
+  return { semana, troca };
 }
 
 export function aplicarOperacao(

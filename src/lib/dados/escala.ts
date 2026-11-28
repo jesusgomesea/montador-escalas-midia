@@ -295,11 +295,23 @@ export async function listarPedidos(semanaId?: string): Promise<PedidoTroca[]> {
   return todos.sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
 }
 
-export async function criarPedido(p: Pick<PedidoTroca, "semanaId" | "cultoId" | "vagaId" | "voluntarioId" | "motivo" | "criadoPor">): Promise<PedidoTroca> {
+export async function criarPedido(
+  p: Pick<PedidoTroca, "semanaId" | "cultoId" | "vagaId" | "voluntarioId" | "motivo" | "criadoPor">,
+  // troca automática: o pedido já nasce atendido
+  resolvido?: { resolvidoPor: string; substitutoId: string },
+): Promise<PedidoTroca> {
   const abertos = await listarPedidos(p.semanaId);
   if (abertos.some((x) => x.status === "pendente" && x.vagaId === p.vagaId && x.voluntarioId === p.voluntarioId))
     throw new Error("Você já pediu troca desta vaga. Aguarde o líder.");
-  const novo: PedidoTroca = { ...p, motivo: p.motivo.trim().slice(0, 300), id: novoId(), status: "pendente", criadoEm: new Date().toISOString() };
+  const agora = new Date().toISOString();
+  const novo: PedidoTroca = {
+    ...p,
+    motivo: p.motivo.trim().slice(0, 300),
+    id: novoId(),
+    status: resolvido ? "aceito" : "pendente",
+    criadoEm: agora,
+    ...(resolvido ? { ...resolvido, resolvidoEm: agora } : {}),
+  };
   await criar(chavePedido(p.semanaId, novo.id), novo);
   return novo;
 }

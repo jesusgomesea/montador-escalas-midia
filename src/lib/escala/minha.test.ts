@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { aindaValem, minhasVagas, ultimoDia } from "./minha.ts";
-import { aplicarOperacao, type SemanaDoc } from "./operacoes.ts";
+import { aplicarOperacao, trocaAutomatica, type SemanaDoc } from "./operacoes.ts";
 
 function semana(id: string, extra: Partial<SemanaDoc> = {}): SemanaDoc {
   return {
@@ -74,4 +74,28 @@ test("liberarVaga: tira a pessoa daquela vaga e sorteia outra, sem mexer nas out
   assert.throws(() =>
     aplicarOperacao(semana("a"), { tipo: "liberarVaga", cultoId: "c1", vagaId: "v2", pessoaId: "eu" }, { pessoas, hist: {}, novoId: () => "x" }),
   );
+});
+
+test("troca automática: só com alguém marcado no culto que faça a função", () => {
+  const ctx = (habilidades: Record<string, string[]> = {}) => ({
+    pessoas: ["eu", "bia", "caio"].map((id) => ({ id, nome: id, habilidades: habilidades[id] ?? [] })),
+    hist: {},
+    novoId: () => "x",
+    rand: () => 0,
+  });
+  const alvo = { cultoId: "c1", vagaId: "v1", pessoaId: "eu" };
+
+  // caio está marcado e livre no culto: troca na hora
+  const r = trocaAutomatica(semana("a"), alvo, ctx());
+  assert.equal(r?.troca.entrou, "caio");
+  assert.equal(r?.semana.cultos[0].vagas[0].pessoaId, "caio");
+
+  // só o próprio voluntário marcado na quarta: ninguém para substituir
+  assert.equal(trocaAutomatica(semana("a"), { cultoId: "c2", vagaId: "v3", pessoaId: "eu" }, ctx()), null);
+
+  // caio está marcado, mas só faz fotos (📸): não assume a projeção (🖥️)
+  assert.equal(trocaAutomatica(semana("a"), alvo, ctx({ caio: ["📸"] })), null);
+
+  // escala ainda em rascunho: não é troca, o líder ainda está montando
+  assert.equal(trocaAutomatica(semana("a", { status: "rascunho" }), alvo, ctx()), null);
 });

@@ -2,11 +2,23 @@
 // Ações do próprio voluntário. Ele só mexe em si mesmo: o id vem da sessão, nunca da tela.
 import { exigirPermissao } from "@/lib/auth/servidor.ts";
 import { Conflito, novoId } from "@/lib/dados/armazem.ts";
-import { criarPedido, lerSemana, listarPedidos, listarVoluntarios, resolverPedido, salvarSemana } from "@/lib/dados/escala.ts";
-import { aplicarOperacao } from "@/lib/escala/operacoes.ts";
+import {
+  comoPessoas,
+  criarPedido,
+  lerHistorico,
+  lerSemana,
+  listarPedidos,
+  listarVoluntarios,
+  registrarTrocas,
+  resolverPedido,
+  salvarSemana,
+} from "@/lib/dados/escala.ts";
+import { criarAviso } from "@/lib/dados/avisos.ts";
+import { dataNaSemana, rotuloCurto } from "@/lib/escala/datas.ts";
+import { aplicarOperacao, DIAS, trocaAutomatica } from "@/lib/escala/operacoes.ts";
 
 type Resposta = { ok: true } | { ok: false; erro: string };
-const erro = (e: unknown): Resposta => ({ ok: false, erro: e instanceof Error ? e.message : "Algo deu errado. Tente de novo." });
+const erro = (e: unknown): { ok: false; erro: string } => ({ ok: false, erro: e instanceof Error ? e.message : "Algo deu errado. Tente de novo." });
 
 async function meuVoluntario(acao: "disponibilidade" | "troca") {
   const u = await exigirPermissao("pessoal", acao);
@@ -39,16 +51,63 @@ export async function marcarDisponivel(semanaId: string, cultoId: string, marcad
   }
 }
 
-/** "Não posso": abre um pedido de troca para o líder atender. */
-export async function pedirTroca(semanaId: string, cultoId: string, vagaId: string, motivo: string): Promise<Resposta> {
+/**
+ * "Não vou poder": se alguém marcado como disponível naquele culto pode assumir a função,
+ * a troca é feita na hora e os líderes recebem um aviso. Se não houver ninguém, vira um
+ * pedido para o líder resolver (e o aviso diz isso).
+ */
+export async function pedirTroca(
+  semanaId: string,
+  cultoId: string,
+  vagaId: string,
+  motivo: string,
+): Promise<{ ok: true; substituto: string | null } | { ok: false; erro: string }> {
   try {
     const { u, v } = await meuVoluntario("troca");
-    const r = await lerSemana(semanaId);
-    if (!r || r.dados.status !== "publicada") throw new Error("Esta escala não está publicada.");
-    const vaga = r.dados.cultos.find((c) => c.id === cultoId)?.vagas.find((x) => x.id === vagaId);
-    if (!vaga || vaga.pessoaId !== v.id) throw new Error("Você não está mais nesta vaga. Atualize a página.");
-    await criarPedido({ semanaId, cultoId, vagaId, voluntarioId: v.id, motivo, criadoPor: u.usuario });
-    return { ok: true };
+    const [voluntarios, hist] = await Promise.all([listarVoluntarios(), lerHistorico()]);
+    const pessoas = comoPessoas(voluntarios.filter((x) => x.ativo));
+    const nome = (id: string | null) => voluntarios.find((x) => x.id === id)?.nome ?? "alguém";
+
+    for (let tentativa = 0; ; tentativa++) {
+      const r = await lerSemana(semanaId);
+      if (!r || r.dados.status !== "publicada") throw new Error("Esta escala não está publicada.");
+      const culto = r.dados.cultos.find((c) => c.id === cultoId);
+      const vaga = culto?.vagas.find((x) => x.id === vagaId);
+      if (!culto || !vaga || vaga.pessoaId !== v.id) throw new Error("Você não está mais nesta vaga. Atualize a página.");
+
+      const data = culto.data ?? dataNaSemana(r.dados.inicio, culto.dia);
+      const onde = [`${vaga.rotulo} ${culto.titulo}`, data ? rotuloCurto(data) : DIAS[culto.dia], culto.turno].filter(Boolean).join(" · ");
+      const porque = motivo.trim() ? ` Motivo: “${motivo.trim().slice(0, 300)}”.` : "";
+      const pedido = { semanaId, cultoId, vagaId, voluntarioId: v.id, motivo, criadoPor: u.usuario };
+
+      const auto = trocaAutomatica(r.dados, { cultoId, vagaId, pessoaId: v.id }, { pessoas, hist, novoId });
+      if (!auto) {
+        await criarPedido(pedido);
+        await criarAviso({
+          tipo: "pedido-troca",
+          semanaId,
+          titulo: `⚠ ${v.nome} não pode e ninguém marcado pode substituir`,
+          texto: `${onde}.${porque} Abra a escala para escolher alguém.`,
+        });
+        return { ok: true, substituto: null };
+      }
+      try {
+        await salvarSemana(auto.semana, r.etag);
+      } catch (e) {
+        if (e instanceof Conflito && tentativa < 4) continue; // alguém salvou junto: tenta de novo
+        throw e;
+      }
+      const entrou = auto.troca.entrou!;
+      await registrarTrocas(semanaId, [auto.troca], `${u.usuario} (automática)`);
+      await criarPedido(pedido, { resolvidoPor: "automático", substitutoId: entrou });
+      await criarAviso({
+        tipo: "troca-automatica",
+        semanaId,
+        titulo: `🔁 Troca automática: ${v.nome} → ${nome(entrou)}`,
+        texto: `${onde}.${porque} Lembre de avisar no grupo (texto e imagem já estão atualizados).`,
+      });
+      return { ok: true, substituto: nome(entrou) };
+    }
   } catch (e) {
     return erro(e);
   }

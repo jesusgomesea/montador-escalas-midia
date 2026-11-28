@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { nomePapel, pode } from "@/lib/auth/permissoes.ts";
 import type { Sessao } from "@/lib/auth/servidor.ts";
+import { avisosNaoLidos } from "./avisos-dados";
 import { sair } from "./login/actions";
 import { Logo } from "./logo";
 import { BotaoTema } from "./tema";
 
 /** Barra do topo (cromo): logo, navegação, quem está logado, tema e sair.
  *  No celular a navegação desce para uma segunda linha dentro da própria barra. */
-export function Topo({ usuario }: { usuario: Sessao }) {
+export async function Topo({ usuario }: { usuario: Sessao }) {
+  const avisos = (await avisosNaoLidos(usuario)).length;
   const temMinha = !!usuario.voluntarioId && pode(usuario, "pessoal", "ver");
   const veEscalas = pode(usuario, "escala", "ver");
   const links = [
@@ -39,6 +41,19 @@ export function Topo({ usuario }: { usuario: Sessao }) {
           <p className="truncate text-sm font-bold leading-tight">{usuario.nome.split(" ")[0]}</p>
           <p className="truncate text-xs text-suave">{nomePapel[usuario.papel]}</p>
         </Link>
+        {avisos > 0 && (
+          <Link
+            href="/#avisos"
+            title={`${avisos} aviso${avisos === 1 ? "" : "s"} novo${avisos === 1 ? "" : "s"}`}
+            aria-label={`${avisos} aviso${avisos === 1 ? "" : "s"} novo${avisos === 1 ? "" : "s"}`}
+            className="relative inline-flex size-10 shrink-0 items-center justify-center rounded-full text-lg transition hover:bg-superficie"
+          >
+            <span aria-hidden="true">🔔</span>
+            <span className="absolute -top-0.5 -right-0.5 min-w-5 rounded-full bg-marca-solida px-1 text-center text-[0.7rem] leading-5 font-black text-white">
+              {avisos > 9 ? "9+" : avisos}
+            </span>
+          </Link>
+        )}
         <BotaoTema />
         <form action={sair}>
           <button type="submit" className="botao-secundario">

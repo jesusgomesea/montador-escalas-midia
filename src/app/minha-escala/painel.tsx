@@ -94,7 +94,17 @@ export function PainelVoluntario({
             podeTroca={podeTroca}
             pendente={pendente}
             pedir={(motivo, fechar) =>
-              rodar(() => pedirTroca(v.semanaId, v.cultoId, v.vagaId, motivo), "Pedido enviado. Um líder vai ver e cuidar da troca.", fechar)
+              iniciar(async () => {
+                const r = await pedirTroca(v.semanaId, v.cultoId, v.vagaId, motivo);
+                if (!r.ok) return setAviso({ texto: r.erro, erro: true });
+                setAviso({
+                  texto: r.substituto
+                    ? `Pronto! ${r.substituto} entrou no seu lugar e os líderes foram avisados.`
+                    : "Ninguém marcado pode substituir agora, então os líderes receberam seu pedido e vão resolver.",
+                });
+                fechar();
+                router.refresh();
+              })
             }
             cancelar={(p) => rodar(() => cancelarPedido(p.semanaId, p.id), "Pedido cancelado: você continua na escala.")}
           />
@@ -222,6 +232,9 @@ function CartaoVaga({
           >
             <label className="rotulo">
               Por que não vai poder? <span className="font-normal text-suave">(opcional)</span>
+              <span className="text-xs font-normal text-suave">
+                Se alguém que marcou &quot;Posso&quot; neste culto fizer a sua função, a troca acontece na hora. Se não, vai para os líderes.
+              </span>
               <textarea
                 value={motivo}
                 onChange={(e) => setMotivo(e.target.value)}
@@ -233,7 +246,7 @@ function CartaoVaga({
             </label>
             <div className="flex flex-wrap gap-2">
               <button type="submit" className="botao" disabled={pendente}>
-                Pedir troca
+                Confirmar troca
               </button>
               <button type="button" className="botao-secundario" onClick={() => setAberto(false)}>
                 Voltar
