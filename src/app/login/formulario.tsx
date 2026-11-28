@@ -29,7 +29,7 @@ export function FormularioLogin() {
           {estado.erro}
         </p>
       )}
-      <button type="submit" disabled={enviando} className="botao">
+      <button type="submit" disabled={enviando} className="botao mt-1">
         {enviando ? "Entrando…" : "Entrar"}
       </button>
     </form>

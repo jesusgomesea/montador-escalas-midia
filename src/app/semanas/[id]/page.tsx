@@ -4,14 +4,12 @@ import { Suspense } from "react";
 import { exigirUsuario } from "@/lib/auth/servidor.ts";
 import { pode } from "@/lib/auth/permissoes.ts";
 import { lerSemana, listarVoluntarios } from "@/lib/dados/escala.ts";
+import { Topo } from "../../topo";
 import { Editor, type Permissoes } from "./editor";
 
 export default function PaginaSemana({ params }: PageProps<"/semanas/[id]">) {
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-5 p-4">
-      <Link href="/" className="text-sm font-semibold opacity-70 hover:text-marca hover:opacity-100">
-        ← Semanas
-      </Link>
       <Suspense fallback={<p className="text-sm opacity-60">Carregando semana…</p>}>
         <Conteudo params={params} />
       </Suspense>
@@ -36,5 +34,13 @@ async function Conteudo({ params }: { params: PageProps<"/semanas/[id]">["params
     criarModelo: pode(u.papel, "modelo", "criar"),
   };
 
-  return <Editor inicial={registro.dados} etagInicial={registro.etag} voluntariosIniciais={voluntarios} perm={perm} />;
+  return (
+    <>
+      <Topo usuario={u} />
+      <Link href="/" className="-mb-1 text-sm font-semibold text-suave hover:text-marca">
+        ← Semanas
+      </Link>
+      <Editor inicial={registro.dados} etagInicial={registro.etag} voluntariosIniciais={voluntarios} perm={perm} />
+    </>
+  );
 }

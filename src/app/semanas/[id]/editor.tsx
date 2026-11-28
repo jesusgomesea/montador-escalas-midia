@@ -7,6 +7,7 @@ import { DIAS, type Operacao, type SemanaDoc } from "@/lib/escala/operacoes.ts";
 import { textoWhatsApp, type Culto } from "@/lib/escala/sorteio.ts";
 import { SeloStatus } from "../../selo-status";
 import { adicionarVoluntario, apagar, fechar, operar, publicar, salvarModelo, type Resultado } from "../actions";
+import { desenharEscala } from "./imagem";
 
 export type Permissoes = {
   editar: boolean;
@@ -156,6 +157,7 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, perm }: Prop
       )}
 
       {/* ───── WhatsApp ───── */}
+      <ImagemEscala semana={semana} nome={(id) => nome.get(id)} />
       <TextoWhatsApp texto={textoWhatsApp(semana, voluntarios.map((v) => ({ id: v.id, nome: v.nome, habilidades: v.habilidades })))} />
 
       {/* ───── Ações da semana ───── */}
@@ -390,7 +392,7 @@ function CartaoCulto(props: {
                 aria-pressed={marcado}
                 onClick={() => exec({ tipo: "disponivel", cultoId: c.id, pessoaId: v.id, marcado: !marcado })}
                 className={`rounded-full border px-2.5 py-0.5 text-sm font-semibold transition ${
-                  marcado ? "border-marca bg-marca text-white" : "border-borda opacity-70 hover:opacity-100"
+                  marcado ? "border-marca-solida bg-marca-solida text-white" : "border-borda bg-superficie text-suave hover:text-texto"
                 }`}
               >
                 {v.nome}
@@ -569,6 +571,70 @@ function AlguemNaoPode({ escalados, aoConfirmar }: { escalados: Voluntario[]; ao
           Trocar
         </button>
       </div>
+    </section>
+  );
+}
+
+function ImagemEscala({ semana, nome }: { semana: SemanaDoc; nome: (id: string) => string | undefined }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [arquivo, setArquivo] = useState<File | null>(null);
+  const [gerando, setGerando] = useState(false);
+  const [versao, setVersao] = useState<string | null>(null); // semana usada na imagem atual
+  const atual = JSON.stringify([semana.titulo, semana.referencia, semana.versiculo, semana.cultos]);
+  const desatualizada = url !== null && versao !== atual;
+
+  async function gerar() {
+    setGerando(true);
+    try {
+      const canvas = document.createElement("canvas");
+      await desenharEscala(canvas, semana, nome);
+      const blob = await new Promise<Blob>((ok, erro) => canvas.toBlob((b) => (b ? ok(b) : erro()), "image/png"));
+      const nomeArquivo = `escala-${(semana.referencia || semana.titulo).replace(/[^\p{L}\p{N}]+/gu, "-").toLowerCase()}.png`;
+      if (url) URL.revokeObjectURL(url);
+      setUrl(URL.createObjectURL(blob));
+      setArquivo(new File([blob], nomeArquivo, { type: "image/png" }));
+      setVersao(atual);
+    } finally {
+      setGerando(false);
+    }
+  }
+
+  const podeCompartilhar = arquivo !== null && typeof navigator !== "undefined" && !!navigator.canShare?.({ files: [arquivo] });
+
+  return (
+    <section className="cartao flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-black">Imagem para o WhatsApp</h2>
+          <p className="text-sm text-suave">1080×1350, fundo branco, com o logo.</p>
+        </div>
+        <button className={url && !desatualizada ? "botao-secundario" : "botao"} disabled={gerando} onClick={gerar}>
+          {gerando ? "Gerando…" : url ? (desatualizada ? "Atualizar imagem" : "Gerar de novo") : "Gerar imagem"}
+        </button>
+      </div>
+      {url && (
+        <>
+          {desatualizada && <p className="text-sm font-semibold text-marca">A escala mudou depois desta imagem. Atualize antes de enviar.</p>}
+          {/* eslint-disable-next-line @next/next/no-img-element -- imagem gerada na hora (blob) */}
+          <img
+            src={url}
+            alt="Pré-visualização da escala"
+            width={1080}
+            height={1350}
+            className={`mx-auto w-full max-w-sm rounded-xl border border-borda shadow-lg ${desatualizada ? "opacity-50" : ""}`}
+          />
+          <div className="flex flex-wrap justify-center gap-2">
+            <a href={url} download={arquivo?.name} className="botao">
+              Baixar PNG
+            </a>
+            {podeCompartilhar && (
+              <button className="botao-secundario" onClick={() => navigator.share({ files: [arquivo!], title: semana.titulo }).catch(() => {})}>
+                Compartilhar…
+              </button>
+            )}
+          </div>
+        </>
+      )}
     </section>
   );
 }

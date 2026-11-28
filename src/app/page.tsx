@@ -3,9 +3,9 @@ import { Suspense } from "react";
 import { exigirUsuario } from "@/lib/auth/servidor.ts";
 import { nomePapel, pode } from "@/lib/auth/permissoes.ts";
 import { listarModelos, listarSemanas } from "@/lib/dados/escala.ts";
-import { sair } from "./login/actions";
 import { NovaSemana } from "./nova-semana";
 import { SeloStatus } from "./selo-status";
+import { Topo } from "./topo";
 
 export default function Inicio() {
   return (
@@ -23,19 +23,13 @@ async function Painel() {
 
   return (
     <>
-      <header className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black tracking-tight">Olá, {u.nome.split(" ")[0]}</h1>
-          <p className="text-sm opacity-70">
-            {u.usuario} · {nomePapel[u.papel]}
-          </p>
-        </div>
-        <form action={sair}>
-          <button type="submit" className="botao-secundario">
-            Sair
-          </button>
-        </form>
-      </header>
+      <Topo usuario={u} />
+      <div>
+        <h1 className="text-3xl font-black tracking-tight">Olá, {u.nome.split(" ")[0]}</h1>
+        <p className="text-sm text-suave">
+          {u.usuario} · {nomePapel[u.papel]}
+        </p>
+      </div>
 
       {pode(u.papel, "escala", "editar") && <NovaSemana modelos={modelos.map((m) => ({ id: m.id, nome: m.nome }))} />}
 
