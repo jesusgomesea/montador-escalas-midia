@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Montserrat } from "next/font/google";
 import { Cena } from "./cena";
-import { scriptTema } from "./tema";
+import { GuardaTema, scriptTema } from "./tema";
 import "./globals.css";
 
 const montserrat = Montserrat({ variable: "--font-montserrat", subsets: ["latin"] });
@@ -26,6 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: scriptTema }} />
       </head>
       <body className="flex min-h-full flex-col">
+        <GuardaTema />
         <Cena />
         <div className="app flex flex-1 flex-col">{children}</div>
       </body>

@@ -1,12 +1,35 @@
 "use client";
 // Tema: segue o aparelho até o líder escolher no botão; a escolha fica gravada neste aparelho.
-import { useSyncExternalStore } from "react";
+import { useLayoutEffect, useSyncExternalStore } from "react";
 
 const CHAVE = "tema";
 type Tema = "light" | "dark";
 
-/** Roda no <head> antes de pintar a página, para não piscar o tema errado. */
-export const scriptTema = `try{var t=localStorage.getItem("${CHAVE}");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
+/**
+ * Roda no <head> antes de pintar a página (e antes do React assumir):
+ * 1. Remove o que o Netlify injeta no <head>: o comentário "This site is hosted on Netlify…"
+ *    e a quebra de linha junto dele. Isso quebra a hidratação do React (erro #418), que então
+ *    redesenha a página inteira e apaga o data-theme — por isso o tema "não ficava salvo" só
+ *    no site publicado. (O React não põe comentários nem textos soltos no <head>.)
+ * 2. Aplica o tema salvo, para não piscar o tema errado.
+ */
+export const scriptTema =
+  `try{for(var n=document.head.firstChild;n;){var p=n.nextSibling;if((n.nodeType===8&&/netlify/i.test(n.data))||(n.nodeType===3&&!n.data.trim()))n.remove();n=p}}catch(e){}` +
+  `try{var t=localStorage.getItem("${CHAVE}");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
+
+/**
+ * Rede de segurança: se algo ainda fizer o React redesenhar a página (extensão do navegador,
+ * outra injeção), o <html> perde o data-theme. Isto o devolve logo depois de montar.
+ */
+export function GuardaTema() {
+  useLayoutEffect(() => {
+    try {
+      const t = localStorage.getItem(CHAVE);
+      if ((t === "light" || t === "dark") && document.documentElement.dataset.theme !== t) document.documentElement.dataset.theme = t;
+    } catch {}
+  }, []);
+  return null;
+}
 
 function temaAtual(): Tema {
   const escolhido = document.documentElement.dataset.theme;
