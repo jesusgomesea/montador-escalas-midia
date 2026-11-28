@@ -9,6 +9,7 @@ import { ddmm, hoje, periodo, somarDias } from "@/lib/escala/datas.ts";
 import { NovaSemana } from "./nova-semana";
 import { ListaAvisos } from "./avisos";
 import { avisosNaoLidos } from "./avisos-dados";
+import { MinhaEscala } from "./minha-escala/conteudo";
 import { SeloStatus } from "./selo-status";
 import { Topo } from "./topo";
 
@@ -58,6 +59,24 @@ async function PainelLogado({ u }: { u: Sessao }) {
       </div>
 
       <ListaAvisos avisos={avisos} />
+
+      {/* Admin/Líder que também serve: vê a própria escala igual aos voluntários. */}
+      {u.voluntarioId && pode(u, "pessoal", "ver") ? (
+        <section className="flex flex-col gap-4 rounded-3xl border border-borda p-3 sm:p-4" aria-label="Sua escala como voluntário">
+          <h2 className="text-xl font-black">🙋 Sua escala</h2>
+          <MinhaEscala u={u} eu={u.voluntarioId} />
+        </section>
+      ) : (
+        pode(u, "usuario", "editar") && (
+          <p className="text-sm text-suave">
+            Você também serve nas escalas?{" "}
+            <Link href="/usuarios" className="-my-2 inline-block py-2 font-semibold text-marca underline-offset-2 hover:underline">
+              Ligue sua conta ao seu nome em Usuários
+            </Link>{" "}
+            para ver sua escala aqui.
+          </p>
+        )
+      )}
 
       {pode(u, "escala", "editar") && <NovaSemana modelos={modelos.map((m) => ({ id: m.id, nome: m.nome }))} />}
 
