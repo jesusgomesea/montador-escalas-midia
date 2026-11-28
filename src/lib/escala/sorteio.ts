@@ -1,22 +1,27 @@
 // Lógica do sorteio portada do app HTML (draw, pick, counts, redraw, cant, closeW, out).
 // Funções puras: recebem os dados e devolvem uma cópia alterada. Não falam com banco
 // nem com a tela, então rodam igual no servidor (troca automática) e no navegador.
+import { periodo, rotuloLongo } from "./datas.ts";
 
-export type Pessoa = { id: string; nome: string; habilidades: string[] };
+export type Pessoa ={ id: string; nome: string; habilidades: string[] };
 // funcaoId: função cadastrada da vaga (🖥️ Projeção...). Vagas antigas só têm o rótulo em texto.
 export type Vaga = { id: string; rotulo: string; funcaoId?: string; pessoaId: string | null; travada: boolean };
 export type Culto = {
   id: string;
   titulo: string; // ex.: "Sábado - 2º dia de Assembleia" (cultos com o mesmo título são agrupados)
   turno: string; // ex.: "1º turno - 8h30" (vazio se não houver)
-  dia: number; // usado para a regra de "mesmo dia"
+  dia: number; // regra de "mesmo dia": dia da semana (0 = dom) nas semanas; nº do dia nos eventos
+  data?: string; // AAAA-MM-DD — nos eventos, o dia do evento em que o culto acontece
   vagas: Vaga[];
   disponiveis: string[]; // ids de quem PODE servir neste culto
 };
 export type Semana = {
-  titulo: string;
+  tipo?: "semana" | "evento"; // ausente = semana (escalas antigas)
+  titulo: string; // nos eventos, o nome (ex.: "Conferência de Jovens")
   referencia: string;
   versiculo: string;
+  inicio?: string; // AAAA-MM-DD — semana: primeiro dia; evento: primeiro dia
+  fim?: string; // AAAA-MM-DD — só eventos
   evitarMesmoDia: boolean;
   cultos: Culto[];
 };
@@ -24,7 +29,7 @@ export type Historico = Record<string, number>; // pessoaId -> peso acumulado
 export type Troca = { cultoId: string; vagaId: string; saiu: string | null; entrou: string | null };
 type Rand = () => number;
 
-const clonar = <T>(x: T): T => structuredClone(x);
+const clonar =<T>(x: T): T => structuredClone(x);
 
 /** A pessoa pode servir nesta vaga? Sem habilidades marcadas, faz qualquer função. */
 export function faz(p: Pessoa, vaga: Pick<Vaga, "rotulo" | "funcaoId">): boolean {
@@ -142,16 +147,27 @@ export function fecharSemana(semana: Semana, pessoas: Pessoa[], hist: Historico)
   return novo;
 }
 
-/** Texto no formato usado no grupo do WhatsApp. */
+/** Texto no formato usado no grupo do WhatsApp. Eventos ganham o período e um título por dia. */
 export function textoWhatsApp(semana: Semana, pessoas: Pessoa[]): string {
   const m = mapa(pessoas);
+  const evento = semana.tipo === "evento" && !!semana.inicio;
   let t = `*${semana.titulo}*\n`;
+  if (evento) t += `📅 ${periodo(semana.inicio!, semana.fim)}\n`;
   if (semana.referencia.trim()) t += `| ${semana.referencia.trim()}\n`;
   if (semana.versiculo.trim()) t += `“${semana.versiculo.trim()}”\n`;
   let ultimo: string | null = null;
+  let ultimaData: string | undefined;
   for (const cu of semana.cultos) {
-    if (cu.titulo !== ultimo) {
+    let abriuDia = false;
+    if (evento && cu.data && cu.data !== ultimaData) {
       if (!t.endsWith("\n\n")) t += "\n";
+      t += `*━━ ${rotuloLongo(cu.data).toUpperCase()} ━━*\n`;
+      ultimaData = cu.data;
+      ultimo = null;
+      abriuDia = true;
+    }
+    if (cu.titulo !== ultimo) {
+      if (!abriuDia && !t.endsWith("\n\n")) t += "\n";
       t += cu.titulo + "\n";
       ultimo = cu.titulo;
     }

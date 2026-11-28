@@ -53,6 +53,20 @@ test("texto no formato do WhatsApp", () => {
   assert.ok(!vazio.includes("“”"));
 });
 
+test("texto do WhatsApp de evento: período e um título por dia", () => {
+  const ev: Semana = {
+    tipo: "evento", titulo: "ACAMPAMENTO JOVEM", referencia: "", versiculo: "", inicio: "2027-01-15", fim: "2027-01-16", evitarMesmoDia: true,
+    cultos: [
+      { id: "a", titulo: "Abertura", turno: "20h", dia: 0, data: "2027-01-15", disponiveis: [], vagas: [{ id: "x", rotulo: "🖥️", pessoaId: "p0", travada: false }] },
+      { id: "b", titulo: "Manhã", turno: "9h", dia: 1, data: "2027-01-16", disponiveis: [], vagas: [{ id: "y", rotulo: "📸", pessoaId: null, travada: false }] },
+    ],
+  };
+  const t = textoWhatsApp(ev, pessoas);
+  assert.match(t, /^\*ACAMPAMENTO JOVEM\*\n📅 15 a 16\/01\n/);
+  assert.match(t, /━━ SEXTA, 15\/01 ━━\*\nAbertura\n\| 20h\n🖥️: Ana/);
+  assert.match(t, /━━ SÁBADO, 16\/01 ━━\*\nManhã\n\| 9h\n📸: —/);
+});
+
 test("gerador de usuário", () => {
   assert.equal(gerarUsuario("Claudio Ribeiro Silva", []), "claudio.silva");
   assert.equal(gerarUsuario("Eluan de Jesus Gomes Alencar", []), "eluan.alencar");

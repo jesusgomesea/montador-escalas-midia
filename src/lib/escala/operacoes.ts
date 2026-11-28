@@ -11,6 +11,7 @@ import {
   type Troca,
 } from "./sorteio.ts";
 import type { Acao } from "../auth/permissoes.ts";
+import { diferencaDias, ehData } from "./datas.ts";
 
 export type StatusSemana = "rascunho" | "publicada" | "fechada";
 
@@ -26,9 +27,9 @@ export type SemanaDoc = Semana & {
 export const DIAS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"] as const;
 
 export type Operacao =
-  | { tipo: "editarSemana"; campos: Partial<Pick<Semana, "titulo" | "referencia" | "versiculo" | "evitarMesmoDia">> }
-  | { tipo: "addCulto"; titulo: string; turno: string; dia: number }
-  | { tipo: "editarCulto"; cultoId: string; campos: Partial<Pick<Culto, "titulo" | "turno" | "dia">> }
+  | { tipo: "editarSemana"; campos: Partial<Pick<Semana, "titulo" | "referencia" | "versiculo" | "evitarMesmoDia" | "inicio" | "fim">> }
+  | { tipo: "addCulto"; titulo: string; turno: string; dia: number; data?: string }
+  | { tipo: "editarCulto"; cultoId: string; campos: Partial<Pick<Culto, "titulo" | "turno" | "dia" | "data">> }
   | { tipo: "moverCulto"; cultoId: string; direcao: -1 | 1 }
   | { tipo: "removerCulto"; cultoId: string }
   | { tipo: "addVaga"; cultoId: string; funcaoId?: string; rotulo?: string }
@@ -82,6 +83,38 @@ function rotuloDaVaga(ctx: Contexto, funcaoId?: string, rotulo?: string): { rotu
 
 export class ErroEscala extends Error {}
 
+export const ehEvento = (s: Semana) => s.tipo === "evento";
+
+/** Valida que a data é um dos dias do evento. */
+function diaDoEvento(s: Semana, data: string | undefined): string {
+  if (!data || !ehData(data) || !s.inicio || !s.fim || data < s.inicio || data > s.fim)
+    throw new ErroEscala("Escolha um dos dias do evento");
+  return data;
+}
+
+/** Coloca o culto depois do último culto do mesmo dia (ou de dias anteriores): tudo em ordem. */
+function inserirPorData(s: Semana, c: Culto) {
+  const pos = s.cultos.reduce((p, x, i) => ((x.data ?? "") <= (c.data ?? "") ? i + 1 : p), 0);
+  s.cultos.splice(pos, 0, c);
+}
+
+/** Troca as datas da semana/evento. No evento, todos os cultos precisam continuar dentro do período. */
+function mudarDatas(s: Semana, inicio: string | undefined, fim: string | undefined) {
+  if (inicio !== undefined && inicio !== "" && !ehData(inicio)) throw new ErroEscala("Data de início inválida");
+  if (!ehEvento(s)) {
+    s.inicio = inicio || undefined;
+    return;
+  }
+  if (!inicio || !fim || !ehData(fim)) throw new ErroEscala("Informe o início e o fim do evento");
+  if (fim < inicio) throw new ErroEscala("O fim do evento não pode ser antes do início");
+  if (diferencaDias(inicio, fim) > 30) throw new ErroEscala("O evento pode ter no máximo 31 dias");
+  const fora = s.cultos.filter((c) => c.data && (c.data < inicio || c.data > fim));
+  if (fora.length) throw new ErroEscala(`Há programação fora do novo período (${fora.map((c) => c.titulo).join(", ")}). Mude o dia delas antes.`);
+  s.inicio = inicio;
+  s.fim = fim;
+  for (const c of s.cultos) if (c.data) c.dia = diferencaDias(inicio, c.data);
+}
+
 function culto(s: Semana, id: string): Culto {
   const c = s.cultos.find((x) => x.id === id);
   if (!c) throw new ErroEscala("Culto não encontrado");
@@ -105,24 +138,42 @@ export function aplicarOperacao(
   const registrar = s.status === "publicada";
 
   switch (op.tipo) {
-    case "editarSemana":
-      Object.assign(s, op.campos);
+    case "editarSemana": {
+      const { inicio, fim, ...resto } = op.campos;
+      Object.assign(s, resto);
+      if (inicio !== undefined || fim !== undefined) mudarDatas(s, inicio ?? s.inicio, fim ?? s.fim);
       break;
-    case "addCulto":
+    }
+    case "addCulto": {
       if (!op.titulo.trim()) throw new ErroEscala("Informe o nome do culto");
-      s.cultos.push({ id: ctx.novoId(), titulo: op.titulo.trim(), turno: op.turno.trim(), dia: op.dia, vagas: [], disponiveis: [] });
+      const novo: Culto = { id: ctx.novoId(), titulo: op.titulo.trim(), turno: op.turno.trim(), dia: op.dia, vagas: [], disponiveis: [] };
+      if (ehEvento(s)) {
+        novo.data = diaDoEvento(s, op.data);
+        novo.dia = diferencaDias(s.inicio!, novo.data);
+        inserirPorData(s, novo);
+      } else s.cultos.push(novo);
       break;
+    }
     case "editarCulto": {
       const c = culto(s, op.cultoId);
       if (op.campos.titulo !== undefined) c.titulo = op.campos.titulo.trim() || c.titulo;
       if (op.campos.turno !== undefined) c.turno = op.campos.turno.trim();
-      if (op.campos.dia !== undefined) c.dia = op.campos.dia;
+      if (ehEvento(s) && op.campos.data !== undefined) {
+        const data = diaDoEvento(s, op.campos.data);
+        if (data !== c.data) {
+          c.data = data;
+          c.dia = diferencaDias(s.inicio!, data);
+          s.cultos = s.cultos.filter((x) => x !== c);
+          inserirPorData(s, c); // vai para o fim do novo dia
+        }
+      } else if (op.campos.dia !== undefined) c.dia = op.campos.dia;
       break;
     }
     case "moverCulto": {
       const i = s.cultos.findIndex((x) => x.id === op.cultoId);
       const j = i + op.direcao;
       if (i < 0 || j < 0 || j >= s.cultos.length) break;
+      if (ehEvento(s) && s.cultos[i].data !== s.cultos[j].data) break; // no evento, só reordena dentro do mesmo dia
       [s.cultos[i], s.cultos[j]] = [s.cultos[j], s.cultos[i]];
       break;
     }

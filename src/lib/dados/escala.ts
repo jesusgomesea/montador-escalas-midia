@@ -7,6 +7,7 @@
 import { alterar, apagar, chaves, criar, gravar, ler, listar, novoId, salvar, type Registro } from "./armazem.ts";
 import { fecharSemana, type Historico, type Pessoa, type Troca } from "../escala/sorteio.ts";
 import type { SemanaDoc } from "../escala/operacoes.ts";
+import { diferencaDias, ehData, somarDias } from "../escala/datas.ts";
 
 // ───────────── Voluntários ─────────────
 
@@ -102,7 +103,7 @@ export async function lerHistorico(): Promise<Historico> {
 
 // ───────────── Semanas ─────────────
 
-export type ResumoSemana = Pick<SemanaDoc, "id" | "titulo" | "referencia" | "status" | "criadoEm" | "atualizadoEm"> & {
+export type ResumoSemana = Pick<SemanaDoc, "id" | "tipo" | "titulo" | "referencia" | "inicio" | "fim" | "status" | "criadoEm" | "atualizadoEm"> & {
   cultos: number;
   vagas: number;
   preenchidas: number;
@@ -121,8 +122,11 @@ export async function listarSemanas(): Promise<ResumoSemana[]> {
       const vagas = s.cultos.flatMap((c) => c.vagas);
       return {
         id: s.id,
+        tipo: s.tipo,
         titulo: s.titulo,
         referencia: s.referencia,
+        inicio: s.inicio,
+        fim: s.fim,
         status: s.status,
         criadoEm: s.criadoEm,
         atualizadoEm: s.atualizadoEm,
@@ -131,17 +135,39 @@ export async function listarSemanas(): Promise<ResumoSemana[]> {
         preenchidas: vagas.filter((v) => v.pessoaId).length,
       };
     })
-    .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
+    // Mais recentes primeiro: pela data da escala quando houver, senão pela criação.
+    .sort((a, b) => (b.inicio ?? b.criadoEm.slice(0, 10)).localeCompare(a.inicio ?? a.criadoEm.slice(0, 10)) || b.criadoEm.localeCompare(a.criadoEm));
 }
 
 export async function criarSemana(
-  dados: { titulo: string; referencia: string; versiculo: string; modeloId?: string },
+  dados: {
+    tipo?: "semana" | "evento";
+    titulo: string;
+    referencia: string;
+    versiculo: string;
+    inicio?: string;
+    fim?: string;
+    modeloId?: string;
+  },
   criadaPor: string,
 ): Promise<SemanaDoc> {
+  const evento = dados.tipo === "evento";
+  const inicio = dados.inicio?.trim() || undefined;
+  const fim = dados.fim?.trim() || undefined;
+  if (inicio && !ehData(inicio)) throw new Error("Data de início inválida");
+  if (evento) {
+    if (!dados.titulo.trim()) throw new Error("Dê um nome ao evento (ex.: Conferência de Jovens)");
+    if (!inicio || !fim || !ehData(fim)) throw new Error("Informe o primeiro e o último dia do evento");
+    if (fim < inicio) throw new Error("O último dia não pode ser antes do primeiro");
+    if (diferencaDias(inicio, fim) > 30) throw new Error("O evento pode ter no máximo 31 dias");
+  }
+  const nDias = evento ? diferencaDias(inicio!, fim!) + 1 : 7;
+
   const modelo = dados.modeloId ? (await ler<Modelo>(`modelos/${dados.modeloId}`))?.dados : undefined;
   const agora = new Date().toISOString();
   const s: SemanaDoc = {
     id: novoId(),
+    ...(evento ? { tipo: "evento" as const, inicio, fim } : inicio ? { inicio } : {}),
     titulo: dados.titulo.trim() || "ESCALA DA SEMANA",
     referencia: dados.referencia.trim(),
     versiculo: dados.versiculo.trim(),
@@ -150,15 +176,52 @@ export async function criarSemana(
     criadaPor,
     criadoEm: agora,
     atualizadoEm: agora,
-    cultos: (modelo?.cultos ?? []).map((c) => ({
+    cultos: (modelo?.cultos ?? []).map((c) => {
+      // Num evento, o "dia" do modelo vira o N-ésimo dia do evento (limitado ao último).
+      const dia = evento ? Math.min(c.dia, nDias - 1) : c.dia;
+      return {
+        id: novoId(),
+        titulo: c.titulo,
+        turno: c.turno,
+        dia,
+        ...(evento ? { data: somarDias(inicio!, dia) } : {}),
+        disponiveis: [], // o líder marca um a um
+        vagas: c.vagas.map((v) => ({ id: novoId(), ...vagaDoModelo(v), pessoaId: null, travada: false })),
+      };
+    }),
+  };
+  await criar(chaveSemana(s.id), s);
+  return s;
+}
+
+/**
+ * Cria a próxima semana com a mesma estrutura (cultos, vagas, travas desfeitas), sem pessoas
+ * e sem disponíveis marcados. Se a original tem data, a cópia começa 7 dias depois.
+ */
+export async function duplicarSemana(origem: SemanaDoc, criadaPor: string): Promise<SemanaDoc> {
+  const agora = new Date().toISOString();
+  const deslocamento = origem.tipo === "evento" ? 0 : 7;
+  const inicio = origem.inicio ? somarDias(origem.inicio, deslocamento) : undefined;
+  const s: SemanaDoc = {
+    ...structuredClone(origem),
+    id: novoId(),
+    ...(inicio ? { inicio } : {}),
+    ...(origem.fim ? { fim: somarDias(origem.fim, deslocamento) } : {}),
+    titulo: origem.tipo === "evento" ? `${origem.titulo} (cópia)` : origem.titulo,
+    status: "rascunho",
+    criadaPor,
+    criadoEm: agora,
+    atualizadoEm: agora,
+    fechadaEm: undefined,
+    cultos: origem.cultos.map((c) => ({
+      ...c,
       id: novoId(),
-      titulo: c.titulo,
-      turno: c.turno,
-      dia: c.dia,
-      disponiveis: [], // o líder marca um a um
-      vagas: c.vagas.map((v) => ({ id: novoId(), ...vagaDoModelo(v), pessoaId: null, travada: false })),
+      ...(c.data ? { data: somarDias(c.data, deslocamento) } : {}),
+      disponiveis: [],
+      vagas: c.vagas.map((v) => ({ ...v, id: novoId(), pessoaId: null, travada: false })),
     })),
   };
+  delete s.fechadaEm;
   await criar(chaveSemana(s.id), s);
   return s;
 }

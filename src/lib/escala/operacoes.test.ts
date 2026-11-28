@@ -87,6 +87,24 @@ test("vagas por função: rótulo vem da função e o sorteio respeita quem faz 
   assert.equal(s.cultos[0].vagas[0].rotulo, "📸");
 });
 
+test("evento: cultos por dia, em ordem, sem sair do período", () => {
+  let s: SemanaDoc = { ...base(), tipo: "evento", titulo: "Conferência", inicio: "2026-12-11", fim: "2026-12-13" };
+  s = aplicarOperacao(s, { tipo: "addCulto", titulo: "Culto de domingo", turno: "18h", dia: 0, data: "2026-12-13" }, ctx).semana;
+  s = aplicarOperacao(s, { tipo: "addCulto", titulo: "Abertura", turno: "19h30", dia: 0, data: "2026-12-11" }, ctx).semana;
+  s = aplicarOperacao(s, { tipo: "addCulto", titulo: "Plenária", turno: "9h", dia: 0, data: "2026-12-12" }, ctx).semana;
+  assert.deepEqual(s.cultos.map((c) => [c.titulo, c.dia]), [["Abertura", 0], ["Plenária", 1], ["Culto de domingo", 2]]);
+  assert.throws(() => aplicarOperacao(s, { tipo: "addCulto", titulo: "X", turno: "", dia: 0, data: "2026-12-20" }, ctx), /dias do evento/);
+  // mover a plenária para domingo reordena
+  const pl = s.cultos[1].id;
+  s = aplicarOperacao(s, { tipo: "editarCulto", cultoId: pl, campos: { data: "2026-12-13" } }, ctx).semana;
+  assert.deepEqual(s.cultos.map((c) => c.titulo), ["Abertura", "Culto de domingo", "Plenária"]);
+  // encurtar o evento com programação no domingo é recusado
+  assert.throws(() => aplicarOperacao(s, { tipo: "editarSemana", campos: { fim: "2026-12-12" } }, ctx), /fora do novo período/);
+  // subir "Culto de domingo" não passa por cima da Abertura (outro dia)
+  const r = aplicarOperacao(s, { tipo: "moverCulto", cultoId: s.cultos[1].id, direcao: -1 }, ctx).semana;
+  assert.equal(r.cultos[0].titulo, "Abertura");
+});
+
 test("semana fechada não aceita alteração", () => {
   const s = { ...base(), status: "fechada" as const };
   assert.throws(() => aplicarOperacao(s, { tipo: "editarSemana", campos: { titulo: "x" } }, ctx), /fechada/);
