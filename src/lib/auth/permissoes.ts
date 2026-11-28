@@ -20,11 +20,10 @@ export const admin = ac.newRole({
   modelo: ["ver", "criar", "editar", "remover"],
 });
 
-// Líder: monta e sorteia a semana, registra trocas e cadastra voluntários.
-// Não fecha semana, não apaga, não remove voluntário e não gerencia contas.
-// (Proposta inicial — ajuste com a liderança.)
+// Líder: monta, sorteia, troca, publica e fecha a semana; cadastra voluntários.
+// Não apaga escala, não remove voluntário e não gerencia contas.
 export const lider = ac.newRole({
-  escala: ["ver", "editar", "sortear", "trocar", "publicar"],
+  escala: ["ver", "editar", "sortear", "trocar", "publicar", "fechar"],
   voluntario: ["ver", "criar", "editar"],
   modelo: ["ver", "criar"],
 });
