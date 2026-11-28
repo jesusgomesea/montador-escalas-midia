@@ -1,8 +1,8 @@
-// Rodar: node --experimental-strip-types --test testes/escala.test.ts
+// Rodar: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { sortear, removerPessoa, fecharSemana, textoWhatsApp, type Pessoa, type Semana } from "../lib/escala/sorteio.ts";
-import { gerarUsuario } from "../lib/escala/usuario.ts";
+import { sortear, removerPessoa, fecharSemana, textoWhatsApp, type Pessoa, type Semana } from "./sorteio.ts";
+import { gerarUsuario } from "./usuario.ts";
 
 const pessoas: Pessoa[] = ["Ana", "Bia", "Caio", "Davi"].map((n, i) => ({ id: "p" + i, nome: n, habilidades: [] }));
 pessoas[3].habilidades = ["📸"];
