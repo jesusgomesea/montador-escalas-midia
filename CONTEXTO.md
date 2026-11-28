@@ -2,8 +2,9 @@
 
 ## Decisões (28/11/2026)
 - O portal ainda não existe: nasce agora, e a escala é o primeiro módulo.
-- Stack: Next.js + Better Auth + Prisma (Postgres) + Tailwind v4, deploy no Netlify, código no GitHub.
-- Papéis: **Admin** (tudo, inclusive contas) e **Líder** (monta, sorteia, troca, publica). Permissões segmentadas em `lib/auth/permissoes.ts`.
+- Stack: Next.js 16 + Tailwind v4 + **Netlify Blobs** (dados) + **login próprio** (scrypt + cookie assinado), deploy no Netlify, código no GitHub (jesusgomesea/montador-escalas-midia).
+  - 28/11: trocado Prisma/Postgres + Better Auth por Blobs + login próprio, para ficar tudo dentro do Netlify, sem conta de banco à parte.
+- Papéis: **Admin** (tudo, inclusive contas) e **Líder** (monta, sorteia, troca, publica e **fecha semana**). Permissões em `src/lib/auth/permissoes.ts`.
 - Voluntários **não** fazem login por enquanto: são cadastrados pelo admin/líder e a escala vai pelo grupo do WhatsApp (texto + imagem 1080px).
 - Login por **nome de usuário**, sem e-mail e sem cadastro aberto. O admin cria as contas. Usuário gerado do nome completo: "Claudio Ribeiro Silva" → `claudio.silva`; repetido → `claudio.r.silva` → `claudio.silva2`. O papel não vai no nome de usuário.
 - Quantidade de cultos por semana é livre; o admin pode salvar modelos de semana.
@@ -20,9 +21,9 @@
 - Escrito sem internet: conferir imports/opções do Better Auth e do Prisma 7 nas versões instaladas.
 
 ## Próximos passos
-1. Criar o projeto Next.js (versões reais via `create-next-app`) e mover estes arquivos para `src/`.
-2. Escolher o Postgres (Netlify DB/Neon ou Supabase), gerar as tabelas do Better Auth e migrar.
-3. Script de seed para o primeiro admin.
+1. ~~Criar o projeto Next.js e mover os arquivos para `src/`.~~ Feito.
+2. ~~Camada de dados no Blobs e login.~~ Feito (`src/lib/dados`, `src/lib/auth`, tela `/login`).
+3. ~~Script do primeiro admin.~~ Feito (`npm run criar-admin`).
 4. Telas: login · usuários (admin) · voluntários (com habilidades) · semana (cultos, disponíveis, vagas, sortear, travar, 🎲, troca) · saída para o WhatsApp (texto, imagem com logo).
 5. Visual: identidade da igreja (branco, vermelho #CC0000/#d10000, preto em negrito, Montserrat), Liquid Glass, claro/escuro. Logos: logo-clara.png e logo-escura.png.
 6. GitHub + Netlify, teste com 2–3 líderes.

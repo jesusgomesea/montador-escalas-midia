@@ -1,26 +1,53 @@
 @import "tailwindcss";
 
+/* Identidade da igreja: branco, vermelho, preto em negrito, Montserrat. Claro/escuro.
+   Base provisória — o visual completo (Liquid Glass) vem numa etapa própria. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --fundo: #ffffff;
+  --texto: #111111;
+  --marca: #cc0000;
+  --marca-forte: #d10000;
+  --superficie: #f6f6f6;
+  --borda: #e3e3e3;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --fundo: #0b0b0b;
+    --texto: #f2f2f2;
+    --marca: #ff3b3b;
+    --marca-forte: #ff5252;
+    --superficie: #171717;
+    --borda: #2a2a2a;
   }
 }
 
+@theme inline {
+  --color-fundo: var(--fundo);
+  --color-texto: var(--texto);
+  --color-marca: var(--marca);
+  --color-superficie: var(--superficie);
+  --color-borda: var(--borda);
+  --font-sans: var(--font-montserrat), system-ui, sans-serif;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--fundo);
+  color: var(--texto);
+  font-family: var(--font-sans);
+}
+
+@layer components {
+  .cartao {
+    @apply rounded-2xl border border-borda bg-superficie p-6;
+  }
+  .campo {
+    @apply rounded-xl border border-borda bg-fundo px-3 py-2.5 text-base font-medium outline-none focus:border-marca focus:ring-2 focus:ring-marca/30;
+  }
+  .botao {
+    @apply rounded-xl bg-marca px-4 py-2.5 font-bold text-white transition hover:brightness-110 disabled:opacity-60;
+  }
+  .botao-secundario {
+    @apply rounded-xl border border-borda px-4 py-2 text-sm font-bold transition hover:border-marca hover:text-marca;
+  }
 }

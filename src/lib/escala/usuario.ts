@@ -31,9 +31,5 @@ export function gerarUsuario(nomeCompleto: string, existentes: Iterable<string>)
   return `${base}${n}`;
 }
 
-// O Better Auth exige e-mail em todo usuário. Como o login é só por usuário,
-// guardamos um endereço interno que nunca recebe nada.
-export const emailInterno = (usuario: string) => `${usuario}@usuarios.ibnt.local`;
-
 // Mesmo formato aceito pelo gerador: letras/números separados por ponto, número opcional no fim.
 export const usuarioValido = (u: string) => /^[a-z0-9]+(\.[a-z0-9]+)*$/.test(u) && u.length >= 3 && u.length <= 40;

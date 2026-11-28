@@ -1,24 +1,52 @@
-# Escala de Mídia — módulo para o portal-ministerio-midia
+# Portal do Ministério de Mídia — IBN Teresina
 
-Peças da escala que não dependem do código do portal, prontas para entrar no repositório.
+Portal interno dos líderes de mídia. Primeiro módulo: **escala de voluntários** (sorteio, trocas, saída para o WhatsApp).
 
-| Arquivo | O que é |
+**Stack:** Next.js 16 · Tailwind v4 · Netlify Blobs (dados) · login próprio (usuário + senha) · deploy no Netlify.
+
+## Rodando no computador
+
+Precisa do Node.js 22 ou mais novo.
+
+```powershell
+npm install
+copy .env.example .env   # depois troque o SESSAO_SECRET por um valor aleatório
+npm run criar-admin      # cria a primeira conta de Admin (pergunta nome e senha)
+npm run dev              # abre em http://localhost:3000
+```
+
+`npm run dev` sobe o Next e um **Blobs local**: os dados de desenvolvimento ficam em `.blobs-local/` (fora do Git). Apague a pasta para começar do zero.
+
+| Comando | O que faz |
 |---|---|
-| `lib/escala/sorteio.ts` | Lógica do sorteio do app HTML, em funções puras (sortear, 🎲 resortear vaga, troca automática, fechar semana, texto do WhatsApp) |
-| `lib/escala/usuario.ts` | Gera `claudio.silva` a partir do nome completo, com regra para nomes repetidos |
-| `lib/auth/permissoes.ts` | Papéis Admin e Líder com permissões segmentadas |
-| `lib/auth/auth-trecho.ts` | Trecho do Better Auth: login por usuário, sem cadastro aberto |
-| `prisma/escala.prisma` | Tabelas da escala (semana, culto, vaga, disponibilidade, troca, modelo) |
-| `testes/escala.test.ts` | `node --experimental-strip-types --test testes/escala.test.ts` |
+| `npm run dev` | Next + Blobs local |
+| `npm test` | Testes (sorteio, armazém, contas, login, permissões) |
+| `npm run lint` | ESLint |
+| `npm run criar-admin` | Cria uma conta Admin pelo terminal |
 
-## Integração (quando o repositório estiver aqui)
-1. Copiar `lib/escala` e `lib/auth/permissoes.ts`; juntar `auth-trecho.ts` ao `lib/auth.ts` existente.
-2. Ativar os plugins `username` e `admin`, rodar `npx @better-auth/cli generate` e juntar `prisma/escala.prisma` ao schema.
-3. `npx prisma migrate dev --name escala`.
-4. Script de seed para criar o primeiro admin.
-5. Telas: login, usuários (admin), voluntários, montar semana + sortear, troca, texto/imagem para o grupo.
+## Onde está cada coisa
 
-## Atenção
-- Escrito sem acesso à internet: conferir nomes de imports/opções do Better Auth na versão instalada.
-- Usuários recebem e-mail interno `usuario@usuarios.ibnt.local` (o Better Auth exige e-mail).
-- Falta escolher o Postgres de produção.
+| Caminho | O que é |
+|---|---|
+| `src/lib/escala/sorteio.ts` | Lógica do sorteio em funções puras (sortear, 🎲 resortear vaga, troca automática, fechar semana, texto do WhatsApp) |
+| `src/lib/escala/usuario.ts` | Gera `claudio.silva` a partir do nome completo, com regra para nomes repetidos |
+| `src/lib/dados/armazem.ts` | Camada sobre o Netlify Blobs, com gravação condicional (ninguém apaga o que o outro salvou) |
+| `src/lib/dados/usuarios.ts` | Contas de acesso (admin e líderes) |
+| `src/lib/auth/` | Senhas (scrypt), sessão em cookie assinado, limite de tentativas, papéis e permissões |
+| `src/proxy.ts` | Manda quem não tem sessão para `/login` |
+| `scripts/` | `dev`, `criar-admin` e o servidor local do Blobs |
+
+## Login e permissões
+
+- Sem cadastro aberto: só o Admin cria contas. O login é o nome de usuário (`claudio.silva`), sem e-mail.
+- **Admin:** tudo, inclusive contas. **Líder:** monta, sorteia, troca, publica e fecha a semana; cadastra e edita voluntários.
+  Para mudar, edite `src/lib/auth/permissoes.ts`.
+- Cinco senhas erradas seguidas travam o usuário por 15 minutos. Trocar a senha, bloquear a conta ou mudar o papel derruba as sessões abertas dela.
+
+## Produção (Netlify)
+
+- No Netlify, o Blobs já vem configurado: não precisa de banco nem de conta extra.
+- Defina `SESSAO_SECRET` nas variáveis de ambiente do site.
+- Para criar o primeiro admin em produção, rode `npm run criar-admin` com `NETLIFY_SITE_ID` e `NETLIFY_AUTH_TOKEN` no `.env`.
+
+Decisões e próximos passos: [CONTEXTO.md](CONTEXTO.md).
