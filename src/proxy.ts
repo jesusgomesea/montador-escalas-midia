@@ -3,7 +3,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 export function proxy(req: NextRequest) {
-  if (req.nextUrl.pathname === "/login") return NextResponse.next();
+  if (req.nextUrl.pathname === "/login" || req.nextUrl.pathname === "/primeiro-acesso") return NextResponse.next();
   if (!req.cookies.has("sessao")) return NextResponse.redirect(new URL("/login", req.nextUrl));
   return NextResponse.next();
 }

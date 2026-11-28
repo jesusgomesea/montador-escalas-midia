@@ -1,0 +1,13 @@
+# Netlify: o Next.js é detectado sozinho (adaptador oficial). Aqui só o essencial.
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "24"
+  NEXT_TELEMETRY_DISABLED = "1"
+
+# Variáveis que NÃO ficam aqui (definir no painel do Netlify → Site configuration → Environment variables):
+#   SESSAO_SECRET            obrigatória, 32+ caracteres
+#   PRIMEIRO_ACESSO_CODIGO   só para criar o primeiro Admin; pode apagar depois
+#   BLOBS_LOJA               só no contexto "Deploy Previews": portal-previa (prévias não tocam nos dados reais)

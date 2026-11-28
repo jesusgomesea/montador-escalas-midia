@@ -48,3 +48,6 @@ next-env.d.ts
 
 # Configuração local do Claude Code
 /.claude/
+
+# Segredos de produção (copiar para o Netlify; nunca commitar)
+/.segredos-producao.txt

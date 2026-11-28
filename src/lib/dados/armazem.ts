@@ -8,7 +8,9 @@
 // - Scripts contra a produção: NETLIFY_SITE_ID + NETLIFY_AUTH_TOKEN.
 import { getStore, type Store } from "@netlify/blobs";
 
-const NOME = "portal";
+// No Netlify o Blobs é do site inteiro, inclusive das prévias de outras branches. Defina
+// BLOBS_LOJA (ex.: "portal-previa") no contexto "Deploy Previews" para elas não tocarem nos dados reais.
+const NOME = process.env.BLOBS_LOJA || "portal";
 let substituto: Store | null = null;
 
 /** Só para testes: aponta a camada para outro armazém. */

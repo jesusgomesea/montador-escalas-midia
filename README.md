@@ -45,8 +45,11 @@ npm run dev              # abre em http://localhost:3000
 
 ## Produção (Netlify)
 
-- No Netlify, o Blobs já vem configurado: não precisa de banco nem de conta extra.
-- Defina `SESSAO_SECRET` nas variáveis de ambiente do site.
-- Para criar o primeiro admin em produção, rode `npm run criar-admin` com `NETLIFY_SITE_ID` e `NETLIFY_AUTH_TOKEN` no `.env`.
+- No Netlify, o Blobs já vem configurado: não precisa de banco nem de conta extra. Cada push na `main` publica.
+- Variáveis do site (Site configuration → Environment variables):
+  - `SESSAO_SECRET` (obrigatória, 32+ caracteres).
+  - `PRIMEIRO_ACESSO_CODIGO` (12+ caracteres): liga a página `/primeiro-acesso`, que cria o primeiro Admin. Ela some ao ser usada e trava para sempre; depois a variável pode ser apagada.
+  - `BLOBS_LOJA=portal-previa` **só no contexto Deploy Previews**, para prévias de outras branches não tocarem nos dados reais.
+- Alternativa para criar um Admin: `npm run criar-admin` com `NETLIFY_SITE_ID` e `NETLIFY_AUTH_TOKEN` no `.env`.
 
 Decisões e próximos passos: [CONTEXTO.md](CONTEXTO.md).
