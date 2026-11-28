@@ -1,10 +1,11 @@
 "use client";
 // Editor da semana. Cada clique vira uma Operacao enviada ao servidor, que aplica, salva com
 // o ETag e devolve a semana atualizada. Se outra pessoa salvou antes, aparece o aviso de conflito.
+import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
-import type { Voluntario } from "@/lib/dados/escala.ts";
+import type { Funcao, Voluntario } from "@/lib/dados/escala.ts";
 import { DIAS, type Operacao, type SemanaDoc } from "@/lib/escala/operacoes.ts";
-import { textoWhatsApp, type Culto } from "@/lib/escala/sorteio.ts";
+import { faz, textoWhatsApp, type Culto } from "@/lib/escala/sorteio.ts";
 import { SeloStatus } from "../../selo-status";
 import { adicionarVoluntario, apagar, fechar, operar, publicar, salvarModelo, type Resultado } from "../actions";
 import { desenharEscala } from "./imagem";
@@ -20,9 +21,9 @@ export type Permissoes = {
   criarModelo: boolean;
 };
 
-type Props = { inicial: SemanaDoc; etagInicial: string; voluntariosIniciais: Voluntario[]; perm: Permissoes };
+type Props = { inicial: SemanaDoc; etagInicial: string; voluntariosIniciais: Voluntario[]; funcoes: Funcao[]; perm: Permissoes };
 
-export function Editor({ inicial, etagInicial, voluntariosIniciais, perm }: Props) {
+export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, perm }: Props) {
   const [semana, setSemana] = useState(inicial);
   const [etag, setEtag] = useState(etagInicial);
   const [voluntarios, setVoluntarios] = useState(voluntariosIniciais);
@@ -143,6 +144,7 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, perm }: Prop
             ultimo={i === semana.cultos.length - 1}
             ativos={ativos}
             nome={nome}
+            funcoes={funcoes}
             podeEditar={podeEditar}
             podeSortear={perm.sortear && !fechada}
             exec={exec}
@@ -266,7 +268,12 @@ function Voluntarios(props: {
     <section className="cartao flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-lg font-black">Voluntários</h2>
-        <span className="text-sm opacity-60">{props.ativos.length} cadastrados</span>
+        <span className="text-sm text-suave">
+          {props.ativos.length} ativos ·{" "}
+          <Link href="/voluntarios" className="font-semibold hover:text-marca">
+            funções e cadastro completo →
+          </Link>
+        </span>
       </div>
       {props.ativos.length === 0 && <p className="text-sm opacity-70">Cadastre os voluntários para poder marcá-los nos cultos.</p>}
       <div className="flex flex-wrap gap-1.5">
@@ -289,7 +296,7 @@ function Voluntarios(props: {
             onChange={(e) => setNome(e.target.value)}
             placeholder="Nome do voluntário"
             aria-label="Nome do voluntário"
-            className="campo flex-1"
+            className="campo min-w-0 flex-1"
           />
           <button type="submit" className="botao-secundario" disabled={pendente || !nome.trim()}>
             Adicionar
@@ -306,12 +313,14 @@ function CartaoCulto(props: {
   ultimo: boolean;
   ativos: Voluntario[];
   nome: Map<string, string>;
+  funcoes: Funcao[];
   podeEditar: boolean;
   podeSortear: boolean;
   exec: (op: Operacao) => void;
 }) {
-  const { culto: c, exec, podeEditar } = props;
+  const { culto: c, exec, podeEditar, funcoes } = props;
   const [novaVaga, setNovaVaga] = useState("");
+  const comFuncoes = funcoes.length > 0;
   const disponiveis = new Set(c.disponiveis);
 
   return (
@@ -405,16 +414,36 @@ function CartaoCulto(props: {
       {/* Vagas */}
       <div className="flex flex-col gap-2">
         <h3 className="text-sm font-bold">Vagas</h3>
-        {c.vagas.length === 0 && <p className="text-sm opacity-60">Nenhuma vaga. Adicione a função abaixo (ex.: 🖥️, 📸, 🎥).</p>}
+        {c.vagas.length === 0 && (
+          <p className="text-sm opacity-60">Nenhuma vaga. {comFuncoes ? "Escolha a função abaixo." : "Adicione a função abaixo (ex.: 🖥️, 📸, 🎥)."}</p>
+        )}
         {c.vagas.map((v) => (
           <div key={v.id} className="flex flex-wrap items-center gap-2">
-            <CampoTexto
-              valor={v.rotulo}
-              desativado={!podeEditar}
-              className="campo w-24 text-center"
-              aoSalvar={(rotulo) => exec({ tipo: "editarVaga", cultoId: c.id, vagaId: v.id, rotulo })}
-              rotuloAcessivel="Função da vaga"
-            />
+            {comFuncoes ? (
+              <select
+                value={v.funcaoId ?? ""}
+                disabled={!podeEditar}
+                aria-label="Função da vaga"
+                className="campo w-44"
+                onChange={(e) => e.target.value && exec({ tipo: "editarVaga", cultoId: c.id, vagaId: v.id, funcaoId: e.target.value })}
+              >
+                {!v.funcaoId && <option value="">{v.rotulo} (texto)</option>}
+                {v.funcaoId && !funcoes.some((f) => f.id === v.funcaoId) && <option value={v.funcaoId}>{v.rotulo} (removida)</option>}
+                {funcoes.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.emoji} {f.nome}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <CampoTexto
+                valor={v.rotulo}
+                desativado={!podeEditar}
+                className="campo w-24 text-center"
+                aoSalvar={(rotulo) => exec({ tipo: "editarVaga", cultoId: c.id, vagaId: v.id, rotulo })}
+                rotuloAcessivel="Função da vaga"
+              />
+            )}
             <select
               value={v.pessoaId ?? ""}
               disabled={!podeEditar}
@@ -426,12 +455,18 @@ function CartaoCulto(props: {
               {v.pessoaId && !props.ativos.some((a) => a.id === v.pessoaId) && (
                 <option value={v.pessoaId}>{props.nome.get(v.pessoaId) ?? "?"}</option>
               )}
-              {props.ativos.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.nome}
-                  {disponiveis.has(a.id) ? "" : " (não marcado)"}
-                </option>
-              ))}
+              {props.ativos.map((a) => {
+                const avisos = [
+                  !disponiveis.has(a.id) && "não marcado",
+                  !faz({ id: a.id, nome: a.nome, habilidades: a.habilidades }, v) && "não faz esta função",
+                ].filter(Boolean);
+                return (
+                  <option key={a.id} value={a.id}>
+                    {a.nome}
+                    {avisos.length ? ` (${avisos.join(", ")})` : ""}
+                  </option>
+                );
+              })}
             </select>
             <BotaoIcone
               titulo={v.travada ? "Destravar (o sorteio pode mudar)" : "Travar (o sorteio não mexe)"}
@@ -459,18 +494,29 @@ function CartaoCulto(props: {
             onSubmit={(e) => {
               e.preventDefault();
               if (novaVaga.trim()) {
-                exec({ tipo: "addVaga", cultoId: c.id, rotulo: novaVaga });
+                exec(comFuncoes ? { tipo: "addVaga", cultoId: c.id, funcaoId: novaVaga } : { tipo: "addVaga", cultoId: c.id, rotulo: novaVaga });
                 setNovaVaga("");
               }
             }}
           >
-            <input
-              value={novaVaga}
-              onChange={(e) => setNovaVaga(e.target.value)}
-              placeholder="Nova vaga (ex.: 🖥️/🎥)"
-              aria-label="Função da nova vaga"
-              className="campo w-48"
-            />
+            {comFuncoes ? (
+              <select value={novaVaga} onChange={(e) => setNovaVaga(e.target.value)} aria-label="Função da nova vaga" className="campo w-48">
+                <option value="">Nova vaga…</option>
+                {funcoes.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.emoji} {f.nome}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                value={novaVaga}
+                onChange={(e) => setNovaVaga(e.target.value)}
+                placeholder="Nova vaga (ex.: 🖥️/🎥)"
+                aria-label="Função da nova vaga"
+                className="campo w-48"
+              />
+            )}
             <button type="submit" className="botao-secundario" disabled={!novaVaga.trim()}>
               + Vaga
             </button>

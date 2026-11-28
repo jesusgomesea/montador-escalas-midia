@@ -13,10 +13,66 @@ import type { SemanaDoc } from "../escala/operacoes.ts";
 export type Voluntario = {
   id: string;
   nome: string;
-  habilidades: string[]; // emojis; vazio = faz tudo (tela própria virá depois)
+  habilidades: string[]; // ids das funções que sabe fazer; vazio = faz qualquer função
   ativo: boolean;
   criadoEm: string;
 };
+
+export async function atualizarVoluntario(
+  id: string,
+  m: { nome?: string; habilidades?: string[]; ativo?: boolean },
+): Promise<Voluntario> {
+  const nome = m.nome?.trim().replace(/\s+/g, " ");
+  if (m.nome !== undefined && !nome) throw new Error("Informe o nome do voluntário");
+  if (nome) {
+    const outros = (await listarVoluntarios()).filter((v) => v.id !== id);
+    if (outros.some((v) => v.nome.toLocaleLowerCase("pt-BR") === nome.toLocaleLowerCase("pt-BR")))
+      throw new Error(`"${nome}" já está cadastrado`);
+  }
+  return alterar<Voluntario>(`voluntarios/${id}`, (v) => ({
+    ...v,
+    nome: nome || v.nome,
+    habilidades: m.habilidades ? [...new Set(m.habilidades)] : v.habilidades,
+    ativo: m.ativo ?? v.ativo,
+  }));
+}
+
+// ───────────── Funções (🖥️ Projeção, 📸 Fotos...) ─────────────
+
+export type Funcao = { id: string; emoji: string; nome: string; criadoEm: string };
+
+export async function listarFuncoes(): Promise<Funcao[]> {
+  const todas = await listar<Funcao>("funcoes/");
+  return todas.sort((a, b) => a.criadoEm.localeCompare(b.criadoEm));
+}
+
+function validarFuncao(emoji: string, nome: string) {
+  if (!emoji.trim()) throw new Error("Informe o emoji da função (ex.: 🖥️)");
+  if (!nome.trim()) throw new Error("Informe o nome da função (ex.: Projeção)");
+  if ([...emoji.trim()].length > 8) throw new Error("O emoji deve ser curto (ex.: 🖥️ ou 🖥️/🎥)");
+}
+
+export async function criarFuncao(emoji: string, nome: string): Promise<Funcao> {
+  validarFuncao(emoji, nome);
+  const existentes = await listarFuncoes();
+  if (existentes.some((f) => f.nome.toLocaleLowerCase("pt-BR") === nome.trim().toLocaleLowerCase("pt-BR")))
+    throw new Error(`A função "${nome.trim()}" já existe`);
+  const f: Funcao = { id: novoId(), emoji: emoji.trim(), nome: nome.trim(), criadoEm: new Date().toISOString() };
+  await criar(`funcoes/${f.id}`, f);
+  return f;
+}
+
+export async function atualizarFuncao(id: string, emoji: string, nome: string): Promise<Funcao> {
+  validarFuncao(emoji, nome);
+  return alterar<Funcao>(`funcoes/${id}`, (f) => ({ ...f, emoji: emoji.trim(), nome: nome.trim() }));
+}
+
+/** Remove a função e tira ela das habilidades dos voluntários. Vagas já criadas mantêm o emoji. */
+export async function removerFuncao(id: string): Promise<void> {
+  for (const v of await listarVoluntarios())
+    if (v.habilidades.includes(id)) await atualizarVoluntario(v.id, { habilidades: v.habilidades.filter((h) => h !== id) });
+  await apagar(`funcoes/${id}`);
+}
 
 export async function listarVoluntarios(): Promise<Voluntario[]> {
   const todos = await listar<Voluntario>("voluntarios/");
@@ -100,7 +156,7 @@ export async function criarSemana(
       turno: c.turno,
       dia: c.dia,
       disponiveis: [], // o líder marca um a um
-      vagas: c.vagas.map((rotulo) => ({ id: novoId(), rotulo, pessoaId: null, travada: false })),
+      vagas: c.vagas.map((v) => ({ id: novoId(), ...vagaDoModelo(v), pessoaId: null, travada: false })),
     })),
   };
   await criar(chaveSemana(s.id), s);
@@ -150,10 +206,14 @@ export async function listarTrocas(semanaId: string): Promise<RegistroTroca[]> {
 
 // ───────────── Modelos de semana ─────────────
 
+// Vagas do modelo: texto (modelos antigos) ou função + emoji.
+type VagaModelo = string | { rotulo: string; funcaoId?: string };
+const vagaDoModelo = (v: VagaModelo) => (typeof v === "string" ? { rotulo: v } : { rotulo: v.rotulo, ...(v.funcaoId ? { funcaoId: v.funcaoId } : {}) });
+
 export type Modelo = {
   id: string;
   nome: string;
-  cultos: { titulo: string; turno: string; dia: number; vagas: string[] }[];
+  cultos: { titulo: string; turno: string; dia: number; vagas: VagaModelo[] }[];
   criadoEm: string;
 };
 
@@ -167,7 +227,12 @@ export async function salvarComoModelo(nome: string, s: SemanaDoc): Promise<Mode
   const m: Modelo = {
     id: novoId(),
     nome: nome.trim(),
-    cultos: s.cultos.map((c) => ({ titulo: c.titulo, turno: c.turno, dia: c.dia, vagas: c.vagas.map((v) => v.rotulo) })),
+    cultos: s.cultos.map((c) => ({
+      titulo: c.titulo,
+      turno: c.turno,
+      dia: c.dia,
+      vagas: c.vagas.map((v) => ({ rotulo: v.rotulo, ...(v.funcaoId ? { funcaoId: v.funcaoId } : {}) })),
+    })),
     criadoEm: new Date().toISOString(),
   };
   await criar(`modelos/${m.id}`, m);

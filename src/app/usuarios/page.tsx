@@ -39,9 +39,6 @@ async function Conteudo() {
   return (
     <>
       <Topo usuario={u} />
-      <Link href="/" className="-mb-1 text-sm font-semibold text-suave hover:text-marca">
-        ← Semanas
-      </Link>
       <div>
         <h1 className="text-3xl font-black tracking-tight">Usuários</h1>
         <p className="text-sm text-suave">Contas de acesso ao portal. Voluntários não precisam de conta.</p>

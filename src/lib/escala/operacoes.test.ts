@@ -63,6 +63,30 @@ test("depois de publicada: não sorteia tudo de novo, mas registra trocas", () =
   assert.ok(!r.semana.cultos[0].disponiveis.includes("p1"));
 });
 
+test("vagas por função: rótulo vem da função e o sorteio respeita quem faz o quê", () => {
+  const c2: Contexto = {
+    ...ctx,
+    funcoes: [{ id: "f-proj", emoji: "🖥️" }, { id: "f-foto", emoji: "📸" }],
+    pessoas: [
+      { id: "ana", nome: "Ana", habilidades: ["f-foto"] }, // só fotos
+      { id: "bia", nome: "Bia", habilidades: [] }, // faz tudo
+    ],
+  };
+  let s = aplicarOperacao(base(), { tipo: "addCulto", titulo: "Domingo", turno: "", dia: 0 }, c2).semana;
+  const c = s.cultos[0].id;
+  s = aplicarOperacao(s, { tipo: "addVaga", cultoId: c, funcaoId: "f-proj" }, c2).semana;
+  assert.deepEqual([s.cultos[0].vagas[0].rotulo, s.cultos[0].vagas[0].funcaoId], ["🖥️", "f-proj"]);
+  s = aplicarOperacao(s, { tipo: "disponivelTodos", cultoId: c, marcado: true }, c2).semana;
+  for (let i = 0; i < 20; i++) {
+    const r = aplicarOperacao(s, { tipo: "sortear" }, c2).semana;
+    assert.equal(r.cultos[0].vagas[0].pessoaId, "bia"); // Ana não faz projeção
+  }
+  assert.throws(() => aplicarOperacao(s, { tipo: "addVaga", cultoId: c, funcaoId: "nao-existe" }, c2), /Função não encontrada/);
+  // trocar a função da vaga
+  s = aplicarOperacao(s, { tipo: "editarVaga", cultoId: c, vagaId: s.cultos[0].vagas[0].id, funcaoId: "f-foto" }, c2).semana;
+  assert.equal(s.cultos[0].vagas[0].rotulo, "📸");
+});
+
 test("semana fechada não aceita alteração", () => {
   const s = { ...base(), status: "fechada" as const };
   assert.throws(() => aplicarOperacao(s, { tipo: "editarSemana", campos: { titulo: "x" } }, ctx), /fechada/);

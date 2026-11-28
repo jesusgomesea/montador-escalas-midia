@@ -3,7 +3,8 @@
 // nem com a tela, então rodam igual no servidor (troca automática) e no navegador.
 
 export type Pessoa = { id: string; nome: string; habilidades: string[] };
-export type Vaga = { id: string; rotulo: string; pessoaId: string | null; travada: boolean };
+// funcaoId: função cadastrada da vaga (🖥️ Projeção...). Vagas antigas só têm o rótulo em texto.
+export type Vaga = { id: string; rotulo: string; funcaoId?: string; pessoaId: string | null; travada: boolean };
 export type Culto = {
   id: string;
   titulo: string; // ex.: "Sábado - 2º dia de Assembleia" (cultos com o mesmo título são agrupados)
@@ -24,6 +25,12 @@ export type Troca = { cultoId: string; vagaId: string; saiu: string | null; entr
 type Rand = () => number;
 
 const clonar = <T>(x: T): T => structuredClone(x);
+
+/** A pessoa pode servir nesta vaga? Sem habilidades marcadas, faz qualquer função. */
+export function faz(p: Pessoa, vaga: Pick<Vaga, "rotulo" | "funcaoId">): boolean {
+  if (!p.habilidades.length) return true;
+  return p.habilidades.some((h) => (vaga.funcaoId ? h === vaga.funcaoId : vaga.rotulo.includes(h)));
+}
 
 // Quantas escalas cada pessoa já tem (histórico + semana atual).
 function contagem(semana: Semana, pessoas: Pessoa[], hist: Historico): Record<string, number> {
@@ -50,11 +57,9 @@ function escolher(
     if (o !== culto && o.dia === culto.dia) for (const v of o.vagas) if (v.pessoaId) noDia.add(v.pessoaId);
 
   let pool = culto.disponiveis.filter((id) => pessoas.has(id) && !noCulto.has(id));
-  // Habilidades: quem marcou emojis só entra em vagas cujo rótulo contenha algum deles.
-  const qualificados = pool.filter((id) => {
-    const k = pessoas.get(id)!.habilidades;
-    return !k.length || k.some((x) => vaga.rotulo.includes(x));
-  });
+  // Habilidades: quem marcou funções só entra nas vagas dessas funções (pelo id da função, ou,
+  // nas vagas antigas de texto livre, pelo emoji no rótulo). Sem nada marcado = faz tudo.
+  const qualificados = pool.filter((id) => faz(pessoas.get(id)!, vaga));
   if (qualificados.length) pool = qualificados; // se ninguém qualifica, cai para todos
   if (evitar && pool.length > 1) pool = pool.filter((id) => id !== evitar);
 

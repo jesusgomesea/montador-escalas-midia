@@ -11,6 +11,7 @@ import {
   fecharSemanaEAtualizarHistorico,
   lerHistorico,
   lerSemana,
+  listarFuncoes,
   listarVoluntarios,
   registrarTrocas,
   salvarComoModelo,
@@ -42,10 +43,11 @@ export async function operar(id: string, etag: string, op: Operacao): Promise<Re
   try {
     const u = await exigirPermissao("escala", permissaoDe[op.tipo]);
     const r = await carregar(id, etag);
-    const ativos = (await listarVoluntarios()).filter((v) => v.ativo);
+    const [voluntarios, hist, funcoes] = await Promise.all([listarVoluntarios(), lerHistorico(), listarFuncoes()]);
     const { semana, trocas } = aplicarOperacao(r.dados, op, {
-      pessoas: comoPessoas(ativos),
-      hist: await lerHistorico(),
+      pessoas: comoPessoas(voluntarios.filter((v) => v.ativo)),
+      hist,
+      funcoes,
       novoId,
     });
     const novoEtag = await salvarSemana(semana, r.etag);

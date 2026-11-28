@@ -31,8 +31,8 @@ export type Operacao =
   | { tipo: "editarCulto"; cultoId: string; campos: Partial<Pick<Culto, "titulo" | "turno" | "dia">> }
   | { tipo: "moverCulto"; cultoId: string; direcao: -1 | 1 }
   | { tipo: "removerCulto"; cultoId: string }
-  | { tipo: "addVaga"; cultoId: string; rotulo: string }
-  | { tipo: "editarVaga"; cultoId: string; vagaId: string; rotulo: string }
+  | { tipo: "addVaga"; cultoId: string; funcaoId?: string; rotulo?: string }
+  | { tipo: "editarVaga"; cultoId: string; vagaId: string; funcaoId?: string; rotulo?: string }
   | { tipo: "removerVaga"; cultoId: string; vagaId: string }
   | { tipo: "disponivel"; cultoId: string; pessoaId: string; marcado: boolean }
   | { tipo: "disponivelTodos"; cultoId: string; marcado: boolean }
@@ -65,8 +65,20 @@ export type Contexto = {
   pessoas: Pessoa[]; // voluntários ativos (quem pode ser sorteado)
   hist: Historico;
   novoId: () => string;
+  funcoes?: { id: string; emoji: string }[]; // funções cadastradas (para vagas por função)
   rand?: () => number;
 };
+
+/** Rótulo e função de uma vaga: pela função cadastrada (preferido) ou por texto livre. */
+function rotuloDaVaga(ctx: Contexto, funcaoId?: string, rotulo?: string): { rotulo: string; funcaoId?: string } {
+  if (funcaoId) {
+    const f = ctx.funcoes?.find((x) => x.id === funcaoId);
+    if (!f) throw new ErroEscala("Função não encontrada. Atualize a página.");
+    return { rotulo: f.emoji, funcaoId };
+  }
+  if (!rotulo?.trim()) throw new ErroEscala("Escolha a função da vaga");
+  return { rotulo: rotulo.trim() };
+}
 
 export class ErroEscala extends Error {}
 
@@ -119,12 +131,16 @@ export function aplicarOperacao(
       s.cultos = s.cultos.filter((x) => x.id !== op.cultoId);
       break;
     case "addVaga":
-      if (!op.rotulo.trim()) throw new ErroEscala("Informe a função da vaga (ex.: 🖥️)");
-      culto(s, op.cultoId).vagas.push({ id: ctx.novoId(), rotulo: op.rotulo.trim(), pessoaId: null, travada: false });
+      culto(s, op.cultoId).vagas.push({ id: ctx.novoId(), ...rotuloDaVaga(ctx, op.funcaoId, op.rotulo), pessoaId: null, travada: false });
       break;
-    case "editarVaga":
-      if (op.rotulo.trim()) vaga(culto(s, op.cultoId), op.vagaId).rotulo = op.rotulo.trim();
+    case "editarVaga": {
+      const v = vaga(culto(s, op.cultoId), op.vagaId);
+      const novo = rotuloDaVaga(ctx, op.funcaoId, op.rotulo);
+      v.rotulo = novo.rotulo;
+      if (novo.funcaoId) v.funcaoId = novo.funcaoId;
+      else delete v.funcaoId;
       break;
+    }
     case "removerVaga": {
       const c = culto(s, op.cultoId);
       vaga(c, op.vagaId);
