@@ -21,7 +21,7 @@ export default function PaginaLogin() {
         <Logo className="h-20 w-auto" />
         <section className="cartao w-full">
           <h1 className="text-2xl font-black tracking-tight">Ministério de Mídia</h1>
-          <p className="mb-6 text-sm text-suave">Acesso dos líderes</p>
+          <p className="mb-6 text-sm text-suave">Acesso da equipe: líderes e voluntários com conta</p>
           <FormularioLogin />
         </section>
       </div>

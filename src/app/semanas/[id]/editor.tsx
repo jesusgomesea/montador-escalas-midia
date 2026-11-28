@@ -3,13 +3,13 @@
 // o ETag e devolve a semana atualizada. Se outra pessoa salvou antes, aparece o aviso de conflito.
 import Link from "next/link";
 import { Fragment, useMemo, useState, useTransition } from "react";
-import type { Funcao, RegistroTroca, Voluntario } from "@/lib/dados/escala.ts";
+import type { Funcao, PedidoTroca, RegistroTroca, Voluntario } from "@/lib/dados/escala.ts";
 import type { Historico } from "@/lib/escala/sorteio.ts";
 import { DIAS, type Operacao, type SemanaDoc } from "@/lib/escala/operacoes.ts";
 import { dataNaSemana, ddmm, diasEntre, rotuloCurto, rotuloLongo } from "@/lib/escala/datas.ts";
 import { faz, textoWhatsApp, type Culto } from "@/lib/escala/sorteio.ts";
 import { SeloStatus } from "../../selo-status";
-import { adicionarVoluntario, apagar, duplicar, fechar, operar, publicar, salvarModelo, type Resultado } from "../actions";
+import { adicionarVoluntario, apagar, atenderPedido, duplicar, fechar, operar, publicar, salvarModelo, type Resultado } from "../actions";
 import { desenharEscala } from "./imagem";
 
 export type Permissoes = {
@@ -30,12 +30,14 @@ type Props = {
   funcoes: Funcao[];
   historico: Historico;
   trocasIniciais: RegistroTroca[];
+  pedidosIniciais: PedidoTroca[];
   perm: Permissoes;
 };
 
-export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, historico, trocasIniciais, perm }: Props) {
+export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, historico, trocasIniciais, pedidosIniciais, perm }: Props) {
   const [semana, setSemana] = useState(inicial);
   const [trocas, setTrocas] = useState(trocasIniciais);
+  const [pedidos, setPedidos] = useState(pedidosIniciais);
   const [etag, setEtag] = useState(etagInicial);
   const [voluntarios, setVoluntarios] = useState(voluntariosIniciais);
   const [aviso, setAviso] = useState<{ texto: string; conflito?: boolean; ok?: boolean } | null>(null);
@@ -55,11 +57,12 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, his
     return voluntarios.filter((v) => ids.has(v.id));
   }, [semana, voluntarios]);
 
-  function aplicar(r: Resultado) {
+  function aplicar(r: Resultado & { pedidos?: PedidoTroca[] }) {
     if (r.ok) {
       setSemana(r.semana);
       setEtag(r.etag);
       if (r.trocas) setTrocas(r.trocas);
+      if (r.pedidos) setPedidos(r.pedidos);
       setAviso(
         r.semSubstituto
           ? {
@@ -214,6 +217,17 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, his
           </div>
         )}
       </section>
+
+      {/* ───── Pedidos de troca dos voluntários ───── */}
+      {perm.trocar && !fechada && pedidos.some((p) => p.status === "pendente") && (
+        <PedidosTroca
+          pedidos={pedidos.filter((p) => p.status === "pendente")}
+          semana={semana}
+          nome={nome}
+          pendente={pendente}
+          atender={(pedidoId, aceitar) => iniciar(async () => aplicar(await atenderPedido(semana.id, etag, pedidoId, aceitar)))}
+        />
+      )}
 
       {/* ───── Troca ───── */}
       {perm.trocar && !fechada && escalados.length > 0 && (
@@ -888,6 +902,69 @@ function Equilibrio({ semana, ativos, historico }: { semana: SemanaDoc; ativos: 
         </tbody>
       </table>
     </details>
+  );
+}
+
+/** Voluntários que avisaram pela "Minha escala" que não podem servir numa vaga. */
+function PedidosTroca({
+  pedidos,
+  semana,
+  nome,
+  pendente,
+  atender,
+}: {
+  pedidos: PedidoTroca[];
+  semana: SemanaDoc;
+  nome: Map<string, string>;
+  pendente: boolean;
+  atender: (pedidoId: string, aceitar: boolean) => void;
+}) {
+  return (
+    <section className="cartao flex flex-col gap-3 border-marca">
+      <div>
+        <h2 className="text-lg font-black">🔁 Pedidos de troca</h2>
+        <p className="text-sm text-suave">Voluntários avisaram que não podem. Sorteie um substituto ou recuse e converse com a pessoa.</p>
+      </div>
+      <ul className="flex flex-col gap-3">
+        {pedidos.map((p) => {
+          const c = semana.cultos.find((x) => x.id === p.cultoId);
+          const v = c?.vagas.find((x) => x.id === p.vagaId);
+          const data = c ? (c.data ?? dataNaSemana(semana.inicio, c.dia)) : undefined;
+          const jaTrocado = !v || v.pessoaId !== p.voluntarioId;
+          return (
+            <li key={p.id} className="flex flex-col gap-2 border-t border-borda pt-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="font-bold">
+                  {nome.get(p.voluntarioId) ?? "Voluntário"} não pode
+                  <span className="font-semibold text-suave">
+                    {" "}
+                    · {v?.rotulo} {c?.titulo ?? "culto removido"}
+                    {data ? ` · ${rotuloCurto(data)}` : c ? ` · ${DIAS[c.dia]}` : ""}
+                    {c?.turno ? ` · ${c.turno}` : ""}
+                  </span>
+                </p>
+                {p.motivo && <p className="text-sm text-suave italic">“{p.motivo}”</p>}
+                {jaTrocado && <p className="text-sm font-semibold">A vaga já foi trocada. Só falta concluir o pedido.</p>}
+              </div>
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <button className="botao" disabled={pendente} onClick={() => atender(p.id, true)}>
+                  {jaTrocado ? "Concluir" : "🎲 Sortear substituto"}
+                </button>
+                {!jaTrocado && (
+                  <button
+                    className="botao-secundario"
+                    disabled={pendente}
+                    onClick={() => confirm(`Recusar o pedido de ${nome.get(p.voluntarioId) ?? "voluntário"}? A pessoa continua na escala.`) && atender(p.id, false)}
+                  >
+                    Recusar
+                  </button>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

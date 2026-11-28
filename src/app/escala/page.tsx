@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { usuarioAtual } from "@/lib/auth/servidor.ts";
 import { lerSemana, listarSemanas, listarVoluntarios } from "@/lib/dados/escala.ts";
 import { dataNaSemana, ddmm, periodo, rotuloLongo, somarDias } from "@/lib/escala/datas.ts";
 import { DIAS } from "@/lib/escala/operacoes.ts";
@@ -20,15 +21,31 @@ export default function PaginaEscala() {
         </Link>
         <div className="flex items-center gap-2">
           <BotaoTema />
-          <Link href="/login" className="botao-secundario">
-            Líderes
-          </Link>
+          <Suspense
+            fallback={
+              <Link href="/login" className="botao-secundario">
+                Entrar
+              </Link>
+            }
+          >
+            <BotaoConta />
+          </Suspense>
         </div>
       </header>
       <Suspense fallback={<p className="text-sm text-suave">Carregando escala…</p>}>
         <Escalas />
       </Suspense>
     </main>
+  );
+}
+
+/** Logado: volta ao portal. Sem login: entrar (líderes e voluntários com conta). */
+async function BotaoConta() {
+  const u = await usuarioAtual();
+  return (
+    <Link href={u ? "/" : "/login"} className="botao-secundario">
+      {u ? "Meu portal" : "Entrar"}
+    </Link>
   );
 }
 

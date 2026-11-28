@@ -13,10 +13,13 @@ import {
   lerHistorico,
   lerSemana,
   listarFuncoes,
+  listarPedidos,
   listarTrocas,
   listarVoluntarios,
+  type PedidoTroca,
   registrarTrocas,
   type RegistroTroca,
+  resolverPedido,
   salvarComoModelo,
   salvarSemana,
   type Voluntario,
@@ -60,6 +63,51 @@ export async function operar(id: string, etag: string, op: Operacao): Promise<Re
     await registrarTrocas(id, trocas, u.usuario);
     const semSubstituto = trocas.filter((t) => t.saiu && !t.entrou).length;
     return { ok: true, semana, etag: novoEtag, trocas: await listarTrocas(id), ...(semSubstituto ? { semSubstituto } : {}) };
+  } catch (e) {
+    return falha(e);
+  }
+}
+
+/**
+ * Atende um pedido de troca do voluntário. Aceitar: tira a pessoa da vaga (e dos disponíveis
+ * daquele culto) e sorteia um substituto. Se o líder já trocou a vaga à mão, só conclui o pedido.
+ */
+export async function atenderPedido(id: string, etag: string, pedidoId: string, aceitar: boolean): Promise<Resultado & { pedidos?: PedidoTroca[] }> {
+  try {
+    const u = await exigirPermissao("escala", "trocar");
+    const pedido = (await listarPedidos(id)).find((p) => p.id === pedidoId);
+    if (!pedido || pedido.status !== "pendente") throw new Error("Este pedido já foi resolvido. Recarregue a página.");
+    const r = await carregar(id, etag);
+
+    if (!aceitar) {
+      await resolverPedido(id, pedidoId, { status: "recusado", resolvidoPor: u.usuario });
+      return { ok: true, semana: r.dados, etag: r.etag, pedidos: await listarPedidos(id) };
+    }
+
+    const vaga = r.dados.cultos.find((c) => c.id === pedido.cultoId)?.vagas.find((v) => v.id === pedido.vagaId);
+    if (!vaga || vaga.pessoaId !== pedido.voluntarioId) {
+      await resolverPedido(id, pedidoId, { status: "aceito", resolvidoPor: u.usuario, substitutoId: vaga?.pessoaId ?? null });
+      return { ok: true, semana: r.dados, etag: r.etag, pedidos: await listarPedidos(id) };
+    }
+
+    const [voluntarios, hist] = await Promise.all([listarVoluntarios(), lerHistorico()]);
+    const { semana, trocas } = aplicarOperacao(
+      r.dados,
+      { tipo: "liberarVaga", cultoId: pedido.cultoId, vagaId: pedido.vagaId, pessoaId: pedido.voluntarioId },
+      { pessoas: comoPessoas(voluntarios.filter((v) => v.ativo)), hist, novoId },
+    );
+    const novoEtag = await salvarSemana(semana, r.etag);
+    await registrarTrocas(id, trocas, u.usuario);
+    const entrou = trocas[0]?.entrou ?? null;
+    await resolverPedido(id, pedidoId, { status: "aceito", resolvidoPor: u.usuario, substitutoId: entrou });
+    return {
+      ok: true,
+      semana,
+      etag: novoEtag,
+      trocas: await listarTrocas(id),
+      pedidos: await listarPedidos(id),
+      ...(entrou ? {} : { semSubstituto: 1 }),
+    };
   } catch (e) {
     return falha(e);
   }

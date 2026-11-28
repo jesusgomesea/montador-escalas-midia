@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { exigirUsuario } from "@/lib/auth/servidor.ts";
 import { pode } from "@/lib/auth/permissoes.ts";
-import { lerHistorico, lerSemana, listarFuncoes, listarTrocas, listarVoluntarios } from "@/lib/dados/escala.ts";
+import { lerHistorico, lerSemana, listarFuncoes, listarPedidos, listarTrocas, listarVoluntarios } from "@/lib/dados/escala.ts";
 import { Topo } from "../../topo";
 import { Editor, type Permissoes } from "./editor";
 
@@ -19,25 +19,27 @@ export default function PaginaSemana({ params }: PageProps<"/semanas/[id]">) {
 
 async function Conteudo({ params }: { params: PageProps<"/semanas/[id]">["params"] }) {
   const u = await exigirUsuario();
+  if (!pode(u, "escala", "ver")) redirect(u.voluntarioId ? "/minha-escala" : "/");
   const { id } = await params;
-  const [registro, voluntarios, funcoes, historico, trocas] = await Promise.all([
+  const [registro, voluntarios, funcoes, historico, trocas, pedidos] = await Promise.all([
     lerSemana(id),
     listarVoluntarios(),
     listarFuncoes(),
     lerHistorico(),
     listarTrocas(id),
+    listarPedidos(id),
   ]);
   if (!registro) notFound();
 
   const perm: Permissoes = {
-    editar: pode(u.papel, "escala", "editar"),
-    sortear: pode(u.papel, "escala", "sortear"),
-    trocar: pode(u.papel, "escala", "trocar"),
-    publicar: pode(u.papel, "escala", "publicar"),
-    fechar: pode(u.papel, "escala", "fechar"),
-    apagar: pode(u.papel, "escala", "apagar"),
-    criarVoluntario: pode(u.papel, "voluntario", "criar"),
-    criarModelo: pode(u.papel, "modelo", "criar"),
+    editar: pode(u, "escala", "editar"),
+    sortear: pode(u, "escala", "sortear"),
+    trocar: pode(u, "escala", "trocar"),
+    publicar: pode(u, "escala", "publicar"),
+    fechar: pode(u, "escala", "fechar"),
+    apagar: pode(u, "escala", "apagar"),
+    criarVoluntario: pode(u, "voluntario", "criar"),
+    criarModelo: pode(u, "modelo", "criar"),
   };
 
   return (
@@ -53,6 +55,7 @@ async function Conteudo({ params }: { params: PageProps<"/semanas/[id]">["params
         funcoes={funcoes}
         historico={historico}
         trocasIniciais={trocas}
+        pedidosIniciais={pedidos}
         perm={perm}
       />
     </>

@@ -1,6 +1,6 @@
 // Contas de acesso ao portal (admin e líderes). Chave: "usuarios/<nome.de.usuario>".
 import { alterar, chaves, criar, ler, listar, novoId } from "./armazem.ts";
-import { gerarHash } from "../auth/senha.ts";
+import { conferirSenha, gerarHash } from "../auth/senha.ts";
 import type { Papel } from "../auth/permissoes.ts";
 import { gerarUsuario, usuarioValido } from "../escala/usuario.ts";
 
@@ -11,6 +11,7 @@ export type Usuario = {
   papel: Papel;
   senhaHash: string;
   ativo: boolean;
+  voluntarioId?: string; // cadastro de voluntário desta pessoa (obrigatório no papel Voluntário)
   versaoSessao: number; // muda ao trocar senha/bloquear: derruba sessões abertas
   criadoEm: string;
   atualizadoEm: string;
@@ -24,6 +25,7 @@ export const publico = (u: Usuario): UsuarioPublico => ({
   usuario: u.usuario,
   papel: u.papel,
   ativo: u.ativo,
+  ...(u.voluntarioId ? { voluntarioId: u.voluntarioId } : {}),
   criadoEm: u.criadoEm,
   atualizadoEm: u.atualizadoEm,
 });
@@ -56,6 +58,7 @@ export async function criarUsuario(entrada: {
   papel: Papel;
   senha: string;
   usuario?: string; // se vazio, gera a partir do nome
+  voluntarioId?: string;
 }): Promise<Usuario> {
   const nome = entrada.nome.trim().replace(/\s+/g, " ");
   if (!nome) throw new Error("Informe o nome completo");
@@ -69,6 +72,7 @@ export async function criarUsuario(entrada: {
     papel: entrada.papel,
     senhaHash: await gerarHash(entrada.senha),
     ativo: true,
+    ...(entrada.voluntarioId ? { voluntarioId: entrada.voluntarioId } : {}),
     versaoSessao: 1,
     criadoEm: agora,
     atualizadoEm: agora,
@@ -79,12 +83,13 @@ export async function criarUsuario(entrada: {
 
 export async function atualizarUsuario(
   usuario: string,
-  mudancas: { nome?: string; papel?: Papel; ativo?: boolean; senha?: string },
+  // voluntarioId: null desliga a conta do voluntário
+  mudancas: { nome?: string; papel?: Papel; ativo?: boolean; senha?: string; voluntarioId?: string | null },
 ): Promise<Usuario> {
   const senhaHash = mudancas.senha ? await gerarHash(mudancas.senha) : undefined;
   return alterar<Usuario>(chave(usuario), (u) => {
     const derruba = senhaHash !== undefined || (mudancas.ativo === false && u.ativo) || (mudancas.papel && mudancas.papel !== u.papel);
-    return {
+    const novo: Usuario = {
       ...u,
       nome: mudancas.nome?.trim() || u.nome,
       papel: mudancas.papel ?? u.papel,
@@ -93,5 +98,16 @@ export async function atualizarUsuario(
       versaoSessao: derruba ? u.versaoSessao + 1 : u.versaoSessao,
       atualizadoEm: new Date().toISOString(),
     };
+    if (mudancas.voluntarioId === null) delete novo.voluntarioId;
+    else if (mudancas.voluntarioId) novo.voluntarioId = mudancas.voluntarioId;
+    return novo;
   });
+}
+
+/** Troca a própria senha, conferindo a atual. Derruba as outras sessões. */
+export async function trocarPropriaSenha(usuario: string, atual: string, nova: string): Promise<Usuario> {
+  const u = await buscarUsuario(usuario);
+  if (!u || !(await conferirSenha(atual, u.senhaHash))) throw new Error("A senha atual não confere.");
+  if (atual === nova) throw new Error("A nova senha precisa ser diferente da atual.");
+  return atualizarUsuario(usuario, { senha: nova });
 }

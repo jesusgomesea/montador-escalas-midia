@@ -2,6 +2,7 @@
 //   voluntarios/<id>            um voluntário
 //   semanas/<id>                a semana inteira (cultos, vagas, disponíveis) num JSON só
 //   trocas/<semanaId>/<ts-id>   registro de cada troca
+//   pedidos/<semanaId>/<id>     pedido de troca feito pelo voluntário
 //   modelos/<id>                modelo de semana (cultos + vagas, sem pessoas)
 //   historico                   peso de cada voluntário no equilíbrio do sorteio
 import { alterar, apagar, chaves, criar, gravar, ler, listar, novoId, salvar, type Registro } from "./armazem.ts";
@@ -235,7 +236,7 @@ export async function salvarSemana(s: SemanaDoc, etag: string): Promise<string> 
 }
 
 export async function apagarSemana(id: string): Promise<void> {
-  for (const k of await chaves(`trocas/${id}/`)) await apagar(k);
+  for (const k of [...(await chaves(`trocas/${id}/`)), ...(await chaves(`pedidos/${id}/`))]) await apagar(k);
   await apagar(chaveSemana(id));
 }
 
@@ -268,6 +269,50 @@ export async function registrarTrocas(semanaId: string, trocas: Troca[], feitaPo
 export async function listarTrocas(semanaId: string): Promise<RegistroTroca[]> {
   const todas = await listar<RegistroTroca>(`trocas/${semanaId}/`);
   return todas.sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
+}
+
+// ───────────── Pedidos de troca (o voluntário avisa que não pode; o líder atende) ─────────────
+
+export type PedidoTroca = {
+  id: string;
+  semanaId: string;
+  cultoId: string;
+  vagaId: string;
+  voluntarioId: string;
+  motivo: string;
+  status: "pendente" | "aceito" | "recusado" | "cancelado";
+  criadoPor: string; // usuário
+  criadoEm: string;
+  resolvidoPor?: string;
+  resolvidoEm?: string;
+  substitutoId?: string | null; // quem entrou (aceito); null = ficou vaga sem ninguém
+};
+
+const chavePedido = (semanaId: string, id: string) => `pedidos/${semanaId}/${id}`;
+
+export async function listarPedidos(semanaId?: string): Promise<PedidoTroca[]> {
+  const todos = await listar<PedidoTroca>(semanaId ? `pedidos/${semanaId}/` : "pedidos/");
+  return todos.sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
+}
+
+export async function criarPedido(p: Pick<PedidoTroca, "semanaId" | "cultoId" | "vagaId" | "voluntarioId" | "motivo" | "criadoPor">): Promise<PedidoTroca> {
+  const abertos = await listarPedidos(p.semanaId);
+  if (abertos.some((x) => x.status === "pendente" && x.vagaId === p.vagaId && x.voluntarioId === p.voluntarioId))
+    throw new Error("Você já pediu troca desta vaga. Aguarde o líder.");
+  const novo: PedidoTroca = { ...p, motivo: p.motivo.trim().slice(0, 300), id: novoId(), status: "pendente", criadoEm: new Date().toISOString() };
+  await criar(chavePedido(p.semanaId, novo.id), novo);
+  return novo;
+}
+
+export async function resolverPedido(
+  semanaId: string,
+  id: string,
+  m: Pick<PedidoTroca, "status" | "resolvidoPor"> & { substitutoId?: string | null },
+): Promise<PedidoTroca> {
+  return alterar<PedidoTroca>(chavePedido(semanaId, id), (p) => {
+    if (p.status !== "pendente") throw new Error("Este pedido já foi resolvido.");
+    return { ...p, ...m, resolvidoEm: new Date().toISOString() };
+  });
 }
 
 // ───────────── Modelos de semana ─────────────

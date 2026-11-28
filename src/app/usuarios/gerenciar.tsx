@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useState, useTransition } from "react";
-import { nomePapel, PAPEIS, type Papel } from "@/lib/auth/permissoes.ts";
+import { nomePapel, PAPEIS, resumoPapel, type Papel } from "@/lib/auth/permissoes.ts";
 import type { UsuarioPublico } from "@/lib/dados/usuarios.ts";
 import { alterarConta, criarConta, sugerir } from "./actions";
 
 type Aviso = { texto: string; erro?: boolean } | null;
+export type VoluntarioResumo = { id: string; nome: string; ativo: boolean };
 
-export function Gerenciar({ inicial, eu }: { inicial: UsuarioPublico[]; eu: string }) {
+export function Gerenciar({ inicial, eu, voluntarios }: { inicial: UsuarioPublico[]; eu: string; voluntarios: VoluntarioResumo[] }) {
   const [usuarios, setUsuarios] = useState(inicial);
   const [aviso, setAviso] = useState<Aviso>(null);
   const [pendente, iniciar] = useTransition();
@@ -23,6 +24,10 @@ export function Gerenciar({ inicial, eu }: { inicial: UsuarioPublico[]; eu: stri
   }
 
   const ativos = usuarios.filter((u) => u.ativo).length;
+  // Voluntários que ainda não têm conta (para ligar a uma conta nova ou existente).
+  const ligados = new Map(usuarios.filter((u) => u.voluntarioId).map((u) => [u.voluntarioId!, u.usuario]));
+  const livres = voluntarios.filter((v) => !ligados.has(v.id));
+  const nomeVoluntario = new Map(voluntarios.map((v) => [v.id, v.nome]));
 
   return (
     <div className={`flex flex-col gap-5 ${pendente ? "cursor-progress" : ""}`}>
@@ -40,7 +45,7 @@ export function Gerenciar({ inicial, eu }: { inicial: UsuarioPublico[]; eu: stri
         </div>
       )}
 
-      <NovaConta pendente={pendente} aoCriar={(dados, limpar) => executar(() => criarConta(dados), limpar)} />
+      <NovaConta pendente={pendente} livres={livres} aoCriar={(dados, limpar) => executar(() => criarConta(dados), limpar)} />
 
       <section className="flex flex-col gap-3">
         <div className="flex items-baseline justify-between">
@@ -56,6 +61,8 @@ export function Gerenciar({ inicial, eu }: { inicial: UsuarioPublico[]; eu: stri
             conta={u}
             souEu={u.usuario === eu}
             pendente={pendente}
+            livres={livres}
+            nomeVoluntario={u.voluntarioId ? nomeVoluntario.get(u.voluntarioId) : undefined}
             alterar={(m) => executar(() => alterarConta(u.usuario, m))}
           />
         ))}
@@ -67,16 +74,19 @@ export function Gerenciar({ inicial, eu }: { inicial: UsuarioPublico[]; eu: stri
 
 function NovaConta({
   pendente,
+  livres,
   aoCriar,
 }: {
   pendente: boolean;
-  aoCriar: (d: { nome: string; usuario: string; papel: Papel; senha: string }, limpar: () => void) => void;
+  livres: VoluntarioResumo[];
+  aoCriar: (d: { nome: string; usuario: string; papel: Papel; senha: string; voluntarioId?: string }, limpar: () => void) => void;
 }) {
   const [aberto, setAberto] = useState(false);
   const [nome, setNome] = useState("");
   const [usuario, setUsuario] = useState("");
   const [sugestao, setSugestao] = useState("");
-  const [papel, setPapel] = useState<Papel>("lider");
+  const [papel, setPapel] = useState<Papel>("voluntario");
+  const [voluntarioId, setVoluntarioId] = useState("");
   const [senha, setSenha] = useState("");
   const [erro, setErro] = useState("");
 
@@ -92,7 +102,8 @@ function NovaConta({
     setUsuario("");
     setSugestao("");
     setSenha("");
-    setPapel("lider");
+    setPapel("voluntario");
+    setVoluntarioId("");
     setAberto(false);
   };
 
@@ -108,17 +119,54 @@ function NovaConta({
       className="cartao flex flex-col gap-3"
       onSubmit={(e) => {
         e.preventDefault();
+        if (papel === "voluntario" && !voluntarioId) return setErro("Escolha de qual voluntário é esta conta.");
         if (senha.length < 8) return setErro("A senha precisa ter pelo menos 8 caracteres.");
         setErro("");
-        aoCriar({ nome, usuario: usuario.trim().toLowerCase(), papel, senha }, limpar);
+        aoCriar({ nome, usuario: usuario.trim().toLowerCase(), papel, senha, ...(voluntarioId ? { voluntarioId } : {}) }, limpar);
       }}
     >
       <h2 className="text-lg font-black">Nova conta</h2>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label className="rotulo">
+          Papel
+          <select value={papel} onChange={(e) => setPapel(e.target.value as Papel)} className="campo">
+            {PAPEIS.map((p) => (
+              <option key={p} value={p}>
+                {nomePapel[p]}
+              </option>
+            ))}
+          </select>
+          <span className="text-xs font-normal text-suave">{resumoPapel[papel]}</span>
+        </label>
+        <label className="rotulo">
+          Voluntário {papel === "voluntario" ? "" : <span className="font-normal text-suave">(opcional, se também serve)</span>}
+          <select
+            value={voluntarioId}
+            onChange={(e) => {
+              setVoluntarioId(e.target.value);
+              const v = livres.find((x) => x.id === e.target.value);
+              if (v && !nome.trim()) setNome(v.nome); // já preenche o nome
+            }}
+            className="campo"
+          >
+            <option value="">{papel === "voluntario" ? "Escolha no cadastro…" : "Não serve na escala"}</option>
+            {livres.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.nome}
+                {v.ativo ? "" : " (inativo)"}
+              </option>
+            ))}
+          </select>
+          <span className="text-xs font-normal text-suave">
+            {livres.length ? "A pessoa verá a própria escala e poderá marcar quando pode servir." : "Todos os voluntários já têm conta (ou não há cadastro)."}
+          </span>
+        </label>
+      </div>
       <label className="rotulo">
         Nome completo
         <input value={nome} onChange={(e) => setNome(e.target.value)} required autoComplete="off" className="campo" placeholder="Ex.: Claudio Ribeiro Silva" />
       </label>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3">
         <label className="rotulo">
           Usuário
           <input
@@ -131,19 +179,6 @@ function NovaConta({
             className="campo"
           />
           <span className="text-xs font-normal text-suave">Deixe vazio para usar a sugestão.</span>
-        </label>
-        <label className="rotulo">
-          Papel
-          <select value={papel} onChange={(e) => setPapel(e.target.value as Papel)} className="campo">
-            {PAPEIS.map((p) => (
-              <option key={p} value={p}>
-                {nomePapel[p]}
-              </option>
-            ))}
-          </select>
-          <span className="text-xs font-normal text-suave">
-            {papel === "admin" ? "Tudo, inclusive gerenciar contas." : "Monta, sorteia, troca, publica e fecha a semana."}
-          </span>
         </label>
       </div>
       <label className="rotulo">
@@ -167,12 +202,16 @@ function LinhaConta({
   conta,
   souEu,
   pendente,
+  livres,
+  nomeVoluntario,
   alterar,
 }: {
   conta: UsuarioPublico;
   souEu: boolean;
   pendente: boolean;
-  alterar: (m: { papel?: Papel; ativo?: boolean; senha?: string }) => void;
+  livres: VoluntarioResumo[];
+  nomeVoluntario?: string;
+  alterar: (m: { papel?: Papel; ativo?: boolean; senha?: string; voluntarioId?: string | null }) => void;
 }) {
   const [trocandoSenha, setTrocandoSenha] = useState(false);
   const [senha, setSenha] = useState("");
@@ -189,6 +228,24 @@ function LinhaConta({
             {!conta.ativo && <span className="ml-2 font-bold text-marca">Bloqueada</span>}
           </p>
         </div>
+        <label className="flex w-full flex-wrap items-center gap-2 text-sm">
+          <span className="text-suave">Voluntário:</span>
+          <select
+            value={conta.voluntarioId ?? ""}
+            disabled={pendente}
+            aria-label={`Voluntário ligado a ${conta.nome}`}
+            className="campo !min-h-9 min-w-0 flex-1 !py-1 text-sm"
+            onChange={(e) => alterar({ voluntarioId: e.target.value || null })}
+          >
+            <option value="">{conta.papel === "voluntario" ? "— escolha —" : "Não serve na escala"}</option>
+            {conta.voluntarioId && <option value={conta.voluntarioId}>{nomeVoluntario ?? "(cadastro removido)"}</option>}
+            {livres.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.nome}
+              </option>
+            ))}
+          </select>
+        </label>
         <div className="flex flex-wrap items-center gap-2">
           <select
             value={conta.papel}

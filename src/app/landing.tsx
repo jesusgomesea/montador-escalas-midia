@@ -6,7 +6,7 @@ import { BotaoTema } from "./tema";
 const recursos = [
   { icone: "🎲", titulo: "Sorteio justo", texto: "Equilibra quem serviu mais e menos, respeita funções, dias habituais e evita a mesma pessoa duas vezes no dia." },
   { icone: "📅", titulo: "Semanas e eventos", texto: "Cultos da semana, conferências e acampamentos de vários dias — cada programação no seu dia." },
-  { icone: "🔁", titulo: "Trocas em um toque", texto: "Alguém não pode? O sistema tira, sorteia o substituto e registra quem trocou, quando e por quê." },
+  { icone: "🔁", titulo: "Trocas em um toque", texto: "Não vai poder? O voluntário avisa pelo celular, o líder sorteia o substituto num toque e fica tudo registrado." },
   { icone: "💬", titulo: "Pronto para o grupo", texto: "Texto no formato do WhatsApp e imagem 1080×1350 com a identidade da igreja, gerados na hora." },
 ];
 
@@ -32,14 +32,14 @@ export function Landing() {
             A escala do <span className="text-marca">ministério</span>, sem planilha e sem correria.
           </h1>
           <p className="max-w-xl text-lg text-suave">
-            Os líderes montam e sorteiam em minutos. Os voluntários consultam a escala publicada pelo celular, a qualquer hora.
+            Os líderes montam e sorteiam em minutos. Os voluntários veem quando servem, marcam os dias em que podem e pedem troca pelo celular.
           </p>
           <div className="flex flex-wrap gap-3">
             <Link href="/escala" className="botao px-6 text-base">
               Ver a escala publicada →
             </Link>
             <Link href="/login" className="botao-secundario px-5 text-base">
-              Sou líder
+              Entrar
             </Link>
           </div>
         </section>

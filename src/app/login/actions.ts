@@ -20,7 +20,8 @@ export async function entrar(_: EstadoLogin, form: FormData): Promise<EstadoLogi
   if (!r.ok) return { erro: mensagens[r.erro], usuario };
 
   await iniciarSessao(r.usuario);
-  redirect("/");
+  // Voluntário vai direto para a própria escala (a home redirecionaria de qualquer forma).
+  redirect(r.usuario.papel === "voluntario" && r.usuario.voluntarioId ? "/minha-escala" : "/");
 }
 
 export async function sair() {

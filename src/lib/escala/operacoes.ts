@@ -42,7 +42,9 @@ export type Operacao =
   | { tipo: "travar"; cultoId: string; vagaId: string; travada: boolean }
   | { tipo: "sortear" }
   | { tipo: "resortear"; cultoId: string; vagaId: string }
-  | { tipo: "naoPode"; pessoaId: string };
+  | { tipo: "naoPode"; pessoaId: string }
+  // Pedido de troca de uma vaga só: tira a pessoa dos disponíveis daquele culto e sorteia outra.
+  | { tipo: "liberarVaga"; cultoId: string; vagaId: string; pessoaId: string };
 
 /** Qual permissão de "escala" cada operação exige. */
 export const permissaoDe: Record<Operacao["tipo"], Acao<"escala">> = {
@@ -62,6 +64,7 @@ export const permissaoDe: Record<Operacao["tipo"], Acao<"escala">> = {
   sortear: "sortear",
   resortear: "sortear",
   naoPode: "trocar",
+  liberarVaga: "trocar",
 };
 
 export type Contexto = {
@@ -253,6 +256,16 @@ export function aplicarOperacao(
       if (!r.trocas.length) throw new ErroEscala("Essa pessoa não está escalada nesta semana.");
       Object.assign(s, r.semana);
       trocas = r.trocas;
+      break;
+    }
+    case "liberarVaga": {
+      const c = culto(s, op.cultoId);
+      const v = vaga(c, op.vagaId);
+      if (v.pessoaId !== op.pessoaId) throw new ErroEscala("Essa pessoa não está mais nesta vaga.");
+      c.disponiveis = c.disponiveis.filter((id) => id !== op.pessoaId);
+      const r = resortearVaga(s, ctx.pessoas, ctx.hist, op.cultoId, op.vagaId, ctx.rand);
+      Object.assign(s, r.semana);
+      trocas = [r.troca];
       break;
     }
   }

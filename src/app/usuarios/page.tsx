@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { exigirUsuario } from "@/lib/auth/servidor.ts";
 import { pode } from "@/lib/auth/permissoes.ts";
 import { listarUsuarios, publico } from "@/lib/dados/usuarios.ts";
+import { listarVoluntarios } from "@/lib/dados/escala.ts";
 import { Topo } from "../topo";
 import { Gerenciar } from "./gerenciar";
 
@@ -21,7 +22,7 @@ export default function PaginaUsuarios() {
 
 async function Conteudo() {
   const u = await exigirUsuario();
-  if (!pode(u.papel, "usuario", "ver"))
+  if (!pode(u, "usuario", "ver"))
     return (
       <>
         <Topo usuario={u} />
@@ -35,15 +36,20 @@ async function Conteudo() {
       </>
     );
 
-  const usuarios = (await listarUsuarios()).map(publico);
+  const [usuarios, voluntarios] = await Promise.all([listarUsuarios(), listarVoluntarios()]);
   return (
     <>
       <Topo usuario={u} />
-      <div>
-        <h1 className="text-3xl font-black tracking-tight">Usuários</h1>
-        <p className="text-sm text-suave">Contas de acesso ao portal. Voluntários não precisam de conta.</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-black tracking-tight">Usuários</h1>
+          <p className="text-sm text-suave">Contas de acesso ao portal. Voluntários com conta veem a própria escala, marcam quando podem servir e pedem troca.</p>
+        </div>
+        <Link href="/usuarios/permissoes" className="botao-secundario">
+          🔐 Permissões dos papéis
+        </Link>
       </div>
-      <Gerenciar inicial={usuarios} eu={u.usuario} />
+      <Gerenciar inicial={usuarios.map(publico)} eu={u.usuario} voluntarios={voluntarios.map((v) => ({ id: v.id, nome: v.nome, ativo: v.ativo }))} />
     </>
   );
 }

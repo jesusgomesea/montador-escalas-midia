@@ -31,7 +31,8 @@ npm run dev              # abre em http://localhost:3000
 | `src/lib/escala/sorteio.ts` | Lógica do sorteio em funções puras (sortear, 🎲 resortear vaga, troca automática, fechar semana, texto do WhatsApp) |
 | `src/lib/escala/usuario.ts` | Gera `claudio.silva` a partir do nome completo, com regra para nomes repetidos |
 | `src/lib/dados/armazem.ts` | Camada sobre o Netlify Blobs, com gravação condicional (ninguém apaga o que o outro salvou) |
-| `src/lib/dados/usuarios.ts` | Contas de acesso (admin e líderes) |
+| `src/lib/dados/usuarios.ts` | Contas de acesso (admin, líderes e voluntários) |
+| `src/lib/escala/minha.ts` | O que o voluntário vê de si (próximas vagas, escalas que ainda valem) |
 | `src/lib/auth/` | Senhas (scrypt), sessão em cookie assinado, limite de tentativas, papéis e permissões |
 | `src/proxy.ts` | Manda quem não tem sessão para `/login` |
 | `scripts/` | `dev`, `criar-admin` e o servidor local do Blobs |
@@ -39,9 +40,11 @@ npm run dev              # abre em http://localhost:3000
 ## Login e permissões
 
 - Sem cadastro aberto: só o Admin cria contas, na tela **Usuários** (`/usuarios`). O login é o nome de usuário (`claudio.silva`, sugerido a partir do nome), sem e-mail.
-- Na tela Usuários o Admin cria contas, muda o papel, troca senhas e bloqueia/desbloqueia. Ninguém bloqueia ou rebaixa a si mesmo, e o último Admin ativo é protegido.
-- **Admin:** tudo, inclusive contas. **Líder:** monta, sorteia, troca, publica e fecha a semana; cadastra e edita voluntários.
-  Para mudar, edite `src/lib/auth/permissoes.ts`.
+- Na tela Usuários o Admin cria contas, muda o papel, liga a conta a um voluntário do cadastro, troca senhas e bloqueia/desbloqueia. Ninguém bloqueia ou rebaixa a si mesmo, e o último Admin ativo é protegido.
+- **Admin:** tudo, inclusive contas e permissões. **Líder:** monta, sorteia, troca, publica e fecha a escala; cadastra e edita voluntários.
+  **Voluntário:** a conta é ligada ao nome dele no cadastro; vê só a própria escala em **Minha escala** (`/minha-escala`), marca em quais cultos pode servir (escalas em rascunho) e pede troca quando não puder (o líder atende na escala com "🎲 Sortear substituto" ou recusa).
+- **Permissões** (`/usuarios/permissoes`, só Admin): marca o que o Líder e o Voluntário podem, e o ajuste vale na hora. "Contas" nunca sai do Admin. O padrão está em `src/lib/auth/permissoes.ts`, e o ajuste fica em `config/permissoes` no Blobs ("Restaurar padrão" apaga o ajuste).
+- Todo mundo troca a própria senha em **Minha conta** (`/conta`).
 - Cinco senhas erradas seguidas travam o usuário por 15 minutos. Trocar a senha, bloquear a conta ou mudar o papel derruba as sessões abertas dela.
 
 ## Produção (Netlify)

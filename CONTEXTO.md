@@ -31,7 +31,7 @@
 6. ~~GitHub + Netlify.~~ No ar. Falta: teste com 2–3 líderes.
 
 ## Evolução (autonomia dada em 28/11; desenvolvido na branch `evolucao`, validar antes de ir para `main`)
-Tudo abaixo está **feito e testado** na branch `evolucao` (28 testes automáticos + teste no navegador):
+Tudo abaixo está **feito e testado** na branch `evolucao` (34 testes automáticos + teste no navegador):
 - ✅ **Eventos** (conferência, acampamento…): "+ Novo evento" com nome e primeiro/último dia; programação por dia, sempre em ordem; mover entre dias; sortear, trocas, publicar, fechar como na semana. Texto do WhatsApp com o período e um título por dia; imagem com faixas vermelhas por dia (a 2ª coluna só começa no início de um dia). Painel com "Próximos eventos" e "Eventos anteriores".
 - ✅ **Datas reais na semana**: "Início da semana" (opcional); os dias mostram a data ("Quarta 09/12"); o painel mostra "06/12 a 12/12".
 - ✅ **Criar próxima semana igual** / **Duplicar evento**: mesma estrutura e vagas, sem pessoas, sem marcados, 7 dias depois.
@@ -40,15 +40,19 @@ Tudo abaixo está **feito e testado** na branch `evolucao` (28 testes automátic
 - ✅ **Aviso de vaga sem substituto** quando "Alguém não pode?" não acha ninguém.
 - ✅ **Dias habituais** (tela Voluntários): dias em que cada um costuma servir → botão "📅 Marcar pelos dias habituais" na escala (só soma, não desmarca; só usa quem configurou).
 - ✅ **Painel**: escala publicada com vaga vazia aparece com "⚠ N vagas sem ninguém".
+- ✅ **Tela do voluntário** (`/minha-escala`): papel **Voluntário**, com a conta ligada ao nome do cadastro. Ele vê só onde serve (data, culto, função e quem serve junto), marca em quais cultos pode servir nas escalas em rascunho e toca em "Não vou poder" para pedir troca. Na escala, o líder vê "🔁 Pedidos de troca" com "🎲 Sortear substituto" ou "Recusar", e o painel mostra "🔁 N pedidos de troca". Quem entra como voluntário cai direto na própria escala.
+- ✅ **Permissões editáveis** (`/usuarios/permissoes`, só Admin): marca o que Líder e Voluntário podem, e vale na hora. "Contas" nunca sai do Admin. Tem "Restaurar padrão".
+- ✅ **Minha conta** (`/conta`): cada pessoa troca a própria senha (pede a senha atual).
 
 ### Como validar
 1. No computador: `git switch evolucao`, depois `npm run dev` e abra http://localhost:3000 (usa os dados locais de teste, não os do site).
 2. Roteiro: criar um evento de 3 dias → adicionar programações em dias diferentes → vagas → marcar disponíveis → sortear → gerar imagem; numa semana: definir início, "Criar próxima semana igual"; em Voluntários: marcar dias habituais e usar o botão na escala; publicar e usar "Alguém não pode?".
 3. Aprovado: juntar `evolucao` na `main` (o Netlify publica sozinho). Escalas antigas continuam funcionando (sem tipo = semana).
 
+Roteiro do voluntário: em Voluntários, cadastre a pessoa → em Usuários, "+ Nova conta" com papel Voluntário e o nome dela → entre com essa conta no celular → marque "Posso" numa escala em rascunho → publique uma escala com ela → "Não vou poder" → entre como líder e atenda o pedido.
+
 ### Decisões que ficaram para você
-- Visibilidade para voluntários (link público só de leitura da escala publicada?).
-- Se o tema que não persiste no site continuar acontecendo: endereço do site + aparelho/navegador para eu reproduzir.
+- Voluntário pedir troca hoje gera um pedido para o líder. Se preferir que a troca saia automática (sem o líder), é uma mudança pequena.
 
 ## Prompt para colar no Claude Code
 "Leia CONTEXTO.md e o código desta pasta. Crie o projeto do portal (Next.js + Better Auth + Prisma + Tailwind v4) com a escala como primeiro módulo, seguindo as decisões. Antes de cada etapa, me explique o que vai acontecer e me pergunte o que importa. Responda em português."

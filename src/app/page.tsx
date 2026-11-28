@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { usuarioAtual } from "@/lib/auth/servidor.ts";
-import type { UsuarioPublico } from "@/lib/dados/usuarios.ts";
+import { redirect } from "next/navigation";
+import { usuarioAtual, type Sessao } from "@/lib/auth/servidor.ts";
 import { Landing } from "./landing";
 import { nomePapel, pode } from "@/lib/auth/permissoes.ts";
-import { listarModelos, listarSemanas, type ResumoSemana } from "@/lib/dados/escala.ts";
+import { listarModelos, listarPedidos, listarSemanas, type ResumoSemana } from "@/lib/dados/escala.ts";
 import { ddmm, hoje, periodo, somarDias } from "@/lib/escala/datas.ts";
 import { NovaSemana } from "./nova-semana";
 import { SeloStatus } from "./selo-status";
@@ -21,6 +21,8 @@ export default function Inicio() {
 async function Painel() {
   const u = await usuarioAtual();
   if (!u) return <Landing />; // sem login: página de apresentação
+  // Quem não vê as escalas da equipe (o voluntário) vai direto para a própria escala.
+  if (!pode(u, "escala", "ver")) redirect(u.voluntarioId ? "/minha-escala" : "/conta");
   return (
     <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-4 sm:px-6 lg:px-10">
       <PainelLogado u={u} />
@@ -28,8 +30,11 @@ async function Painel() {
   );
 }
 
-async function PainelLogado({ u }: { u: UsuarioPublico }) {
-  const [escalas, modelos] = await Promise.all([listarSemanas(), listarModelos()]);
+async function PainelLogado({ u }: { u: Sessao }) {
+  const [escalas, modelos, pedidos] = await Promise.all([listarSemanas(), listarModelos(), listarPedidos()]);
+  // Pedidos de troca esperando o líder, por escala.
+  const pendentes = new Map<string, number>();
+  for (const p of pedidos) if (p.status === "pendente") pendentes.set(p.semanaId, (pendentes.get(p.semanaId) ?? 0) + 1);
   const eventos = escalas.filter((s) => s.tipo === "evento");
   const semanas = escalas.filter((s) => s.tipo !== "evento");
   const dia = hoje();
@@ -43,17 +48,20 @@ async function PainelLogado({ u }: { u: UsuarioPublico }) {
       <div>
         <h1 className="text-3xl font-black tracking-tight">Olá, {u.nome.split(" ")[0]}</h1>
         <p className="text-sm text-suave">
-          {u.usuario} · {nomePapel[u.papel]}
+          {u.usuario} · {nomePapel[u.papel]} ·{" "}
+          <Link href="/conta" className="-my-2 inline-block py-2 font-semibold underline-offset-2 hover:text-marca hover:underline">
+            Minha conta
+          </Link>
         </p>
       </div>
 
-      {pode(u.papel, "escala", "editar") && <NovaSemana modelos={modelos.map((m) => ({ id: m.id, nome: m.nome }))} />}
+      {pode(u, "escala", "editar") && <NovaSemana modelos={modelos.map((m) => ({ id: m.id, nome: m.nome }))} />}
 
       {proximos.length > 0 && (
         <section className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           <h2 className="col-span-full text-lg font-black">Próximos eventos</h2>
           {proximos.map((s) => (
-            <ItemEscala key={s.id} s={s} />
+            <ItemEscala key={s.id} s={s} pedidos={pendentes.get(s.id) ?? 0} />
           ))}
         </section>
       )}
@@ -62,7 +70,7 @@ async function PainelLogado({ u }: { u: UsuarioPublico }) {
         <h2 className="col-span-full text-lg font-black">Semanas</h2>
         {semanas.length === 0 && <p className="text-sm text-suave">Nenhuma semana ainda. Crie a primeira acima.</p>}
         {semanas.map((s) => (
-          <ItemEscala key={s.id} s={s} />
+          <ItemEscala key={s.id} s={s} pedidos={pendentes.get(s.id) ?? 0} />
         ))}
       </section>
 
@@ -70,7 +78,7 @@ async function PainelLogado({ u }: { u: UsuarioPublico }) {
         <section className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           <h2 className="col-span-full text-lg font-black">Eventos anteriores</h2>
           {passados.map((s) => (
-            <ItemEscala key={s.id} s={s} />
+            <ItemEscala key={s.id} s={s} pedidos={pendentes.get(s.id) ?? 0} />
           ))}
         </section>
       )}
@@ -78,7 +86,7 @@ async function PainelLogado({ u }: { u: UsuarioPublico }) {
   );
 }
 
-function ItemEscala({ s }: { s: ResumoSemana }) {
+function ItemEscala({ s, pedidos }: { s: ResumoSemana; pedidos: number }) {
   const evento = s.tipo === "evento";
   const quando = evento && s.inicio ? periodo(s.inicio, s.fim) : s.inicio ? `${ddmm(s.inicio)} a ${ddmm(somarDias(s.inicio, 6))}` : null;
   return (
@@ -96,6 +104,11 @@ function ItemEscala({ s }: { s: ResumoSemana }) {
         {s.status === "publicada" && s.preenchidas < s.vagas && (
           <p className="text-sm font-bold text-marca">
             ⚠ {s.vagas - s.preenchidas} vaga{s.vagas - s.preenchidas === 1 ? "" : "s"} sem ninguém
+          </p>
+        )}
+        {pedidos > 0 && (
+          <p className="text-sm font-bold text-marca">
+            🔁 {pedidos} pedido{pedidos === 1 ? "" : "s"} de troca
           </p>
         )}
       </div>

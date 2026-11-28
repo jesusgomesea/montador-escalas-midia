@@ -31,9 +31,9 @@ async function Conteudo() {
       <Cadastro
         inicial={{ voluntarios, funcoes }}
         perm={{
-          criarVoluntario: pode(u.papel, "voluntario", "criar"),
-          editarVoluntario: pode(u.papel, "voluntario", "editar"),
-          gerenciarFuncoes: pode(u.papel, "funcao", "criar"),
+          criarVoluntario: pode(u, "voluntario", "criar"),
+          editarVoluntario: pode(u, "voluntario", "editar"),
+          gerenciarFuncoes: pode(u, "funcao", "criar"),
         }}
       />
     </>
