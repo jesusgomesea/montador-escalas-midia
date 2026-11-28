@@ -212,6 +212,11 @@ body {
   .botao-secundario:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 
+/* Campo de texto que cresce com o conteúdo (títulos e versículos longos no celular).
+   O crescimento vem da classe [field-sizing:content] no componente (CSS novo); sem suporte,
+   vira um campo de uma linha com rolagem. */
+.campo-cresce { resize: none; overflow-y: auto; line-height: 1.35; }
+
 /* ---------- Efeitos leves (só CSS, sem JS) ----------
    .surgir: aparece ao entrar na tela, usando animação ligada à rolagem (scroll-driven).
    Só onde o navegador suporta; nos demais, o conteúdo simplesmente já está lá. */

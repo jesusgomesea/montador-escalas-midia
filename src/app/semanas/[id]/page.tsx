@@ -43,7 +43,7 @@ async function Conteudo({ params }: { params: PageProps<"/semanas/[id]">["params
   return (
     <>
       <Topo usuario={u} />
-      <Link href="/" className="-mb-1 text-sm font-semibold text-suave hover:text-marca">
+      <Link href="/" className="-my-2 inline-flex min-h-10 items-center self-start text-sm font-semibold text-suave hover:text-marca">
         ← Semanas
       </Link>
       <Editor

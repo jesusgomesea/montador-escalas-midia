@@ -49,7 +49,7 @@ export function Gerenciar({ inicial, eu }: { inicial: UsuarioPublico[]; eu: stri
             {ativos} ativa{ativos === 1 ? "" : "s"} de {usuarios.length}
           </span>
         </div>
-        <div className="grid items-start gap-3 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
         {usuarios.map((u) => (
           <LinhaConta
             key={u.usuario}
@@ -118,7 +118,7 @@ function NovaConta({
         Nome completo
         <input value={nome} onChange={(e) => setNome(e.target.value)} required autoComplete="off" className="campo" placeholder="Ex.: Claudio Ribeiro Silva" />
       </label>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="rotulo">
           Usuário
           <input

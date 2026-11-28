@@ -15,13 +15,18 @@ export function Topo({ usuario }: { usuario: UsuarioPublico }) {
   ].filter((l) => l.mostrar);
 
   return (
-    <header className="cromo sticky top-3 z-20 flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
+    <header className="cromo sticky top-3 z-20 flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 sm:px-4">
       <Link href="/" aria-label="Início" className="shrink-0">
         <Logo className="h-9 w-auto sm:h-11" />
       </Link>
-      <nav aria-label="Seções" className="order-last flex w-full gap-1 sm:order-none sm:w-auto">
+      {/* No celular desce para a 2ª linha; em telas muito estreitas rola de lado em vez de alargar a página. */}
+      <nav aria-label="Seções" className="order-last -mx-1 flex w-full gap-0.5 overflow-x-auto [scrollbar-width:none] sm:order-none sm:mx-0 sm:w-auto">
         {links.map((l) => (
-          <Link key={l.href} href={l.href} className="rounded-full px-3 py-1.5 text-sm font-bold text-suave transition hover:bg-superficie hover:text-marca">
+          <Link
+            key={l.href}
+            href={l.href}
+            className="inline-flex min-h-10 shrink-0 items-center rounded-full px-2 text-[0.8125rem] font-bold text-suave transition hover:bg-superficie hover:text-marca min-[360px]:px-2.5 min-[360px]:text-sm sm:px-3"
+          >
             {l.texto}
           </Link>
         ))}

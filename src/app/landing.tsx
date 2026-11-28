@@ -23,7 +23,7 @@ export function Landing() {
         </nav>
       </header>
 
-      <main className="mx-auto grid w-full max-w-7xl flex-1 items-center gap-10 px-4 pb-16 sm:px-6 lg:grid-cols-[1.15fr_1fr] lg:gap-16 lg:px-10">
+      <main className="mx-auto grid w-full grid-cols-1 max-w-7xl flex-1 items-center gap-10 px-4 pb-16 sm:px-6 lg:grid-cols-[1.15fr_1fr] lg:gap-16 lg:px-10">
         <section className="flex flex-col gap-6 pt-6 lg:pt-0">
           <p className="w-fit rounded-full border border-borda bg-superficie px-3 py-1 text-xs font-bold tracking-wide text-marca uppercase">
             Ministério de Mídia · IBN Teresina
@@ -72,7 +72,7 @@ export function Landing() {
         </section>
       </main>
 
-      <section className="mx-auto grid w-full max-w-7xl gap-4 px-4 pb-16 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-10">
+      <section className="mx-auto grid w-full grid-cols-1 max-w-7xl gap-4 px-4 pb-16 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-10">
         {recursos.map((r) => (
           <article key={r.titulo} className="cartao surgir flex flex-col gap-2">
             <span className="text-3xl" aria-hidden="true">

@@ -50,7 +50,7 @@ async function PainelLogado({ u }: { u: UsuarioPublico }) {
       {pode(u.papel, "escala", "editar") && <NovaSemana modelos={modelos.map((m) => ({ id: m.id, nome: m.nome }))} />}
 
       {proximos.length > 0 && (
-        <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <section className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           <h2 className="col-span-full text-lg font-black">Próximos eventos</h2>
           {proximos.map((s) => (
             <ItemEscala key={s.id} s={s} />
@@ -58,7 +58,7 @@ async function PainelLogado({ u }: { u: UsuarioPublico }) {
         </section>
       )}
 
-      <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <section className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         <h2 className="col-span-full text-lg font-black">Semanas</h2>
         {semanas.length === 0 && <p className="text-sm text-suave">Nenhuma semana ainda. Crie a primeira acima.</p>}
         {semanas.map((s) => (
@@ -67,7 +67,7 @@ async function PainelLogado({ u }: { u: UsuarioPublico }) {
       </section>
 
       {passados.length > 0 && (
-        <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <section className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           <h2 className="col-span-full text-lg font-black">Eventos anteriores</h2>
           {passados.map((s) => (
             <ItemEscala key={s.id} s={s} />

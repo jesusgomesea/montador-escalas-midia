@@ -60,7 +60,7 @@ async function Escalas() {
               <p className="font-semibold text-marca">{[quando, s.referencia].filter(Boolean).join(" · ")}</p>
               {s.versiculo && <p className="mt-1 max-w-3xl text-suave italic">“{s.versiculo}”</p>}
             </div>
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {s.cultos.map((c, i) => {
                 const data = c.data ?? dataNaSemana(s.inicio, c.dia);
                 const abreDia = evento && c.data && c.data !== s.cultos[i - 1]?.data;

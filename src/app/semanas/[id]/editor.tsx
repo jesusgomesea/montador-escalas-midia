@@ -95,17 +95,18 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, his
 
       {/* ───── Cabeçalho ───── */}
       <section className="cartao flex flex-col gap-3">
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-wrap-reverse items-start justify-end gap-2 sm:flex-nowrap">
           <CampoTexto
+            multilinha
             valor={semana.titulo}
             desativado={!podeEditar}
-            className="campo w-full text-xl font-black"
+            className="campo w-full min-w-0 text-xl font-black"
             aoSalvar={(titulo) => exec({ tipo: "editarSemana", campos: { titulo } })}
             rotuloAcessivel="Título da semana"
           />
           <SeloStatus status={semana.status} />
         </div>
-        <div className="grid gap-3 sm:grid-cols-[1fr_2fr]">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_2fr]">
           <CampoTexto
             valor={semana.referencia}
             desativado={!podeEditar}
@@ -114,6 +115,7 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, his
             rotuloAcessivel="Referência"
           />
           <CampoTexto
+            multilinha
             valor={semana.versiculo}
             desativado={!podeEditar}
             placeholder="Versículo"
@@ -143,7 +145,7 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, his
       />
 
       {/* ───── Cultos ───── */}
-      <section className="grid items-start gap-4 xl:grid-cols-2">
+      <section className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
         <div className="col-span-full flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-black">{evento ? "Programação" : "Cultos"}</h2>
           <div className="flex flex-wrap justify-end gap-2">
@@ -302,7 +304,11 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, his
 
 // ─────────────────────────── Peças ───────────────────────────
 
-/** Campo que salva ao sair dele (ou Enter), só se o valor mudou. */
+/**
+ * Campo que salva ao sair dele (ou Enter), só se o valor mudou.
+ * multilinha: textarea que cresce com o texto (CSS field-sizing) — no celular, títulos e
+ * versículos longos quebram linha em vez de ficarem cortados. Enter continua salvando.
+ */
 function CampoTexto(props: {
   valor: string;
   aoSalvar: (v: string) => void;
@@ -310,7 +316,27 @@ function CampoTexto(props: {
   placeholder?: string;
   className?: string;
   rotuloAcessivel: string;
+  multilinha?: boolean;
 }) {
+  if (props.multilinha)
+    return (
+      <textarea
+        key={props.valor}
+        rows={1}
+        defaultValue={props.valor}
+        disabled={props.desativado}
+        placeholder={props.placeholder}
+        aria-label={props.rotuloAcessivel}
+        className={`${props.className ?? "campo w-full"} campo-cresce [field-sizing:content]`}
+        onBlur={(e) => e.target.value.trim() !== props.valor && props.aoSalvar(e.target.value.replace(/\s*\n\s*/g, " "))}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            e.currentTarget.blur();
+          }
+        }}
+      />
+    );
   return (
     <input
       key={props.valor}
@@ -409,9 +435,10 @@ function CartaoCulto(props: {
       {/* Cabeçalho do culto */}
       <div className="flex flex-wrap items-center gap-2">
         <CampoTexto
+          multilinha
           valor={c.titulo}
           desativado={!podeEditar}
-          className="campo min-w-40 flex-1 font-bold"
+          className="campo min-w-0 flex-1 basis-full font-bold sm:basis-40"
           aoSalvar={(titulo) => exec({ tipo: "editarCulto", cultoId: c.id, campos: { titulo } })}
           rotuloAcessivel="Nome do culto"
         />
@@ -457,10 +484,10 @@ function CartaoCulto(props: {
           </h3>
           {podeEditar && props.ativos.length > 0 && (
             <div className="flex gap-2 text-xs font-semibold">
-              <button className="hover:text-marca" onClick={() => exec({ tipo: "disponivelTodos", cultoId: c.id, marcado: true })}>
+              <button className="min-h-9 px-1 hover:text-marca" onClick={() => exec({ tipo: "disponivelTodos", cultoId: c.id, marcado: true })}>
                 Marcar todos
               </button>
-              <button className="hover:text-marca" onClick={() => exec({ tipo: "disponivelTodos", cultoId: c.id, marcado: false })}>
+              <button className="min-h-9 px-1 hover:text-marca" onClick={() => exec({ tipo: "disponivelTodos", cultoId: c.id, marcado: false })}>
                 Limpar
               </button>
             </div>
@@ -476,7 +503,7 @@ function CartaoCulto(props: {
                 disabled={!podeEditar}
                 aria-pressed={marcado}
                 onClick={() => exec({ tipo: "disponivel", cultoId: c.id, pessoaId: v.id, marcado: !marcado })}
-                className={`rounded-full border px-2.5 py-0.5 text-sm font-semibold transition ${
+                className={`min-h-9 rounded-full border px-3 py-1 text-sm font-semibold transition ${
                   marcado ? "border-marca-solida bg-marca-solida text-white" : "border-borda bg-superficie text-suave hover:text-texto"
                 }`}
               >
@@ -624,7 +651,7 @@ function BotaoIcone(props: { titulo: string; aoClicar: () => void; desativado?: 
 function Datas({ semana, desativado, exec }: { semana: SemanaDoc; desativado: boolean; exec: (op: Operacao) => void }) {
   if (semana.tipo === "evento")
     return (
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="rotulo">
           Primeiro dia
           <input

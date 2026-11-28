@@ -59,7 +59,7 @@ export function NovaSemana({ modelos }: { modelos: { id: string; nome: string }[
           className="campo"
         />
       </label>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="rotulo">
           {evento ? "Primeiro dia" : "Início da semana"}
           <input
@@ -81,7 +81,7 @@ export function NovaSemana({ modelos }: { modelos: { id: string; nome: string }[
           </label>
         )}
       </div>
-      <div className="grid gap-3 sm:grid-cols-[1fr_2fr]">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_2fr]">
         <label className="rotulo">
           Referência
           <input name="referencia" placeholder="Salmos 37:5" className="campo" />

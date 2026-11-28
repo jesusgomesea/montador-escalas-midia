@@ -46,7 +46,7 @@ export function Cadastro({ inicial, perm }: { inicial: Dados; perm: Perm }) {
         </div>
         {perm.criarVoluntario && <NovoVoluntario funcoes={dados.funcoes} pendente={pendente} exec={exec} />}
         {ativos.length === 0 && <p className="text-sm text-suave">Nenhum voluntário ativo ainda.</p>}
-        <div className="grid items-start gap-3 lg:grid-cols-2 2xl:grid-cols-3">
+        <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2 2xl:grid-cols-3">
         {ativos.map((v) => (
           <LinhaVoluntario key={v.id} v={v} funcoes={dados.funcoes} podeEditar={perm.editarVoluntario} pendente={pendente} exec={exec} />
         ))}
@@ -99,11 +99,11 @@ function Funcoes({ funcoes, podeGerenciar, pendente, exec }: { funcoes: Funcao[]
               </span>
               {podeGerenciar && (
                 <div className="flex gap-1">
-                  <button className="botao-secundario !min-h-8 !px-3 !py-1 text-xs" disabled={pendente} onClick={() => setEditando(f.id)}>
+                  <button className="botao-secundario !min-h-9 !px-3 !py-1 text-xs" disabled={pendente} onClick={() => setEditando(f.id)}>
                     Editar
                   </button>
                   <button
-                    className="botao-secundario !min-h-8 !px-3 !py-1 text-xs"
+                    className="botao-secundario !min-h-9 !px-3 !py-1 text-xs"
                     disabled={pendente}
                     onClick={() =>
                       confirm(`Remover a função "${f.nome}"? Ela sai dos voluntários; vagas já criadas continuam com o emoji.`) &&
@@ -187,7 +187,7 @@ function EscolhaFuncoes({ funcoes, marcadas, aoTrocar, desativado }: { funcoes: 
             disabled={desativado}
             aria-pressed={on}
             onClick={() => aoTrocar(on ? marcadas.filter((x) => x !== f.id) : [...marcadas, f.id])}
-            className={`rounded-full border px-2.5 py-0.5 text-sm font-semibold transition ${
+            className={`min-h-9 rounded-full border px-3 py-1 text-sm font-semibold transition ${
               on ? "border-marca-solida bg-marca-solida text-white" : "border-borda bg-superficie text-suave hover:text-texto"
             }`}
           >
@@ -237,14 +237,24 @@ function LinhaVoluntario({ v, funcoes, podeEditar, pendente, exec }: { v: Volunt
   return (
     <article className={`cartao flex flex-col gap-3 !py-4 ${v.ativo ? "" : "opacity-60"}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <input
+        {/* textarea que cresce com o texto: nomes longos quebram linha no celular em vez de cortar */}
+        <textarea
           key={v.nome}
+          rows={1}
           defaultValue={v.nome}
           disabled={!podeEditar || pendente}
           aria-label={`Nome de ${v.nome}`}
-          className="campo min-w-48 flex-1 font-bold"
-          onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== v.nome && exec(() => editarVoluntario(v.id, { nome: e.target.value }))}
-          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+          className="campo campo-cresce min-w-0 flex-1 basis-full font-bold [field-sizing:content] sm:basis-48"
+          onBlur={(e) => {
+            const nome = e.target.value.replace(/\s+/g, " ").trim();
+            if (nome && nome !== v.nome) exec(() => editarVoluntario(v.id, { nome }));
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              e.currentTarget.blur();
+            }
+          }}
         />
         {podeEditar && (
           <button
@@ -288,7 +298,7 @@ function LinhaVoluntario({ v, funcoes, podeEditar, pendente, exec }: { v: Volunt
                 onClick={() =>
                   exec(() => editarVoluntario(v.id, { diasHabituais: on ? (v.diasHabituais ?? []).filter((x) => x !== i) : [...(v.diasHabituais ?? []), i] }))
                 }
-                className={`min-w-11 rounded-full border px-2 py-0.5 text-xs font-bold transition ${
+                className={`min-h-9 min-w-11 rounded-full border px-2 py-1 text-xs font-bold transition ${
                   on ? "border-texto bg-texto text-fundo" : "border-borda bg-superficie text-suave hover:text-texto"
                 }`}
               >
