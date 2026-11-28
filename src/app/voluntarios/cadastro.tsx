@@ -1,6 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import type { Funcao, Voluntario } from "@/lib/dados/escala.ts";
+import { DIAS_CURTOS } from "@/lib/escala/datas.ts";
 import { apagarFuncao, editarFuncao, editarVoluntario, novaFuncao, novoVoluntario, type Dados } from "./actions";
 
 type Perm = { criarVoluntario: boolean; editarVoluntario: boolean; gerenciarFuncoes: boolean };
@@ -268,6 +269,33 @@ function LinhaVoluntario({ v, funcoes, podeEditar, pendente, exec }: { v: Volunt
           />
         </div>
       )}
+      <div className="flex flex-col gap-1.5">
+        <span className="text-xs font-semibold text-suave">
+          {v.diasHabituais?.length ? "Costuma servir:" : "Dias habituais (opcional — usados no botão “Marcar pelos dias habituais”)"}
+        </span>
+        <div className="flex flex-wrap gap-1">
+          {DIAS_CURTOS.map((d, i) => {
+            const on = v.diasHabituais?.includes(i) ?? false;
+            return (
+              <button
+                key={d}
+                type="button"
+                disabled={!podeEditar || pendente}
+                aria-pressed={on}
+                aria-label={`${on ? "Desmarcar" : "Marcar"} ${d}`}
+                onClick={() =>
+                  exec(() => editarVoluntario(v.id, { diasHabituais: on ? (v.diasHabituais ?? []).filter((x) => x !== i) : [...(v.diasHabituais ?? []), i] }))
+                }
+                className={`min-w-11 rounded-full border px-2 py-0.5 text-xs font-bold transition ${
+                  on ? "border-texto bg-texto text-fundo" : "border-borda bg-superficie text-suave hover:text-texto"
+                }`}
+              >
+                {d}
+              </button>
+            );
+          })}
+        </div>
+      </div>
     </article>
   );
 }

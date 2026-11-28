@@ -84,6 +84,11 @@ function ItemEscala({ s }: { s: ResumoSemana }) {
             .filter(Boolean)
             .join(" · ")}
         </p>
+        {s.status === "publicada" && s.preenchidas < s.vagas && (
+          <p className="text-sm font-bold text-marca">
+            ⚠ {s.vagas - s.preenchidas} vaga{s.vagas - s.preenchidas === 1 ? "" : "s"} sem ninguém
+          </p>
+        )}
       </div>
       <SeloStatus status={s.status} />
     </Link>

@@ -31,12 +31,24 @@
 6. ~~GitHub + Netlify.~~ No ar. Falta: teste com 2–3 líderes.
 
 ## Evolução (autonomia dada em 28/11; desenvolvido na branch `evolucao`, validar antes de ir para `main`)
-- **Eventos**: conferência, acampamento etc. — nome, datas de início e fim, dias gerados automaticamente, cultos/programações por dia, mesmas ferramentas da semana (sortear, trocas, imagem, WhatsApp).
-- **Datas reais**: semana com data de início; cultos mostram "Dom 07/12"; título sugerido.
-- **Duplicar**: criar a próxima semana copiando a estrutura da anterior.
-- **Equilíbrio**: quantas vezes cada voluntário foi escalado (semana e histórico).
-- **Histórico de trocas** visível na semana.
-- **Dias habituais** do voluntário (ex.: não pode às quartas) → botão para marcar disponíveis automaticamente.
+Tudo abaixo está **feito e testado** na branch `evolucao` (28 testes automáticos + teste no navegador):
+- ✅ **Eventos** (conferência, acampamento…): "+ Novo evento" com nome e primeiro/último dia; programação por dia, sempre em ordem; mover entre dias; sortear, trocas, publicar, fechar como na semana. Texto do WhatsApp com o período e um título por dia; imagem com faixas vermelhas por dia (a 2ª coluna só começa no início de um dia). Painel com "Próximos eventos" e "Eventos anteriores".
+- ✅ **Datas reais na semana**: "Início da semana" (opcional); os dias mostram a data ("Quarta 09/12"); o painel mostra "06/12 a 12/12".
+- ✅ **Criar próxima semana igual** / **Duplicar evento**: mesma estrutura e vagas, sem pessoas, sem marcados, 7 dias depois.
+- ✅ **Equilíbrio** (painel recolhível na escala): escalas de cada voluntário aqui, em quantos cultos está disponível, histórico; destaca "disponível, sem escala".
+- ✅ **Trocas registradas** (painel na escala): quem saiu → quem entrou, onde, quando e quem fez.
+- ✅ **Aviso de vaga sem substituto** quando "Alguém não pode?" não acha ninguém.
+- ✅ **Dias habituais** (tela Voluntários): dias em que cada um costuma servir → botão "📅 Marcar pelos dias habituais" na escala (só soma, não desmarca; só usa quem configurou).
+- ✅ **Painel**: escala publicada com vaga vazia aparece com "⚠ N vagas sem ninguém".
+
+### Como validar
+1. No computador: `git switch evolucao`, depois `npm run dev` e abra http://localhost:3000 (usa os dados locais de teste, não os do site).
+2. Roteiro: criar um evento de 3 dias → adicionar programações em dias diferentes → vagas → marcar disponíveis → sortear → gerar imagem; numa semana: definir início, "Criar próxima semana igual"; em Voluntários: marcar dias habituais e usar o botão na escala; publicar e usar "Alguém não pode?".
+3. Aprovado: juntar `evolucao` na `main` (o Netlify publica sozinho). Escalas antigas continuam funcionando (sem tipo = semana).
+
+### Decisões que ficaram para você
+- Visibilidade para voluntários (link público só de leitura da escala publicada?).
+- Se o tema que não persiste no site continuar acontecendo: endereço do site + aparelho/navegador para eu reproduzir.
 
 ## Prompt para colar no Claude Code
 "Leia CONTEXTO.md e o código desta pasta. Crie o projeto do portal (Next.js + Better Auth + Prisma + Tailwind v4) com a escala como primeiro módulo, seguindo as decisões. Antes de cada etapa, me explique o que vai acontecer e me pergunte o que importa. Responda em português."

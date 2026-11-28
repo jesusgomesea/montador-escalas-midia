@@ -3,7 +3,8 @@
 // o ETag e devolve a semana atualizada. Se outra pessoa salvou antes, aparece o aviso de conflito.
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
-import type { Funcao, Voluntario } from "@/lib/dados/escala.ts";
+import type { Funcao, RegistroTroca, Voluntario } from "@/lib/dados/escala.ts";
+import type { Historico } from "@/lib/escala/sorteio.ts";
 import { DIAS, type Operacao, type SemanaDoc } from "@/lib/escala/operacoes.ts";
 import { dataNaSemana, ddmm, diasEntre, rotuloCurto, rotuloLongo } from "@/lib/escala/datas.ts";
 import { faz, textoWhatsApp, type Culto } from "@/lib/escala/sorteio.ts";
@@ -22,10 +23,19 @@ export type Permissoes = {
   criarModelo: boolean;
 };
 
-type Props = { inicial: SemanaDoc; etagInicial: string; voluntariosIniciais: Voluntario[]; funcoes: Funcao[]; perm: Permissoes };
+type Props = {
+  inicial: SemanaDoc;
+  etagInicial: string;
+  voluntariosIniciais: Voluntario[];
+  funcoes: Funcao[];
+  historico: Historico;
+  trocasIniciais: RegistroTroca[];
+  perm: Permissoes;
+};
 
-export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, perm }: Props) {
+export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, historico, trocasIniciais, perm }: Props) {
   const [semana, setSemana] = useState(inicial);
+  const [trocas, setTrocas] = useState(trocasIniciais);
   const [etag, setEtag] = useState(etagInicial);
   const [voluntarios, setVoluntarios] = useState(voluntariosIniciais);
   const [aviso, setAviso] = useState<{ texto: string; conflito?: boolean; ok?: boolean } | null>(null);
@@ -49,7 +59,14 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, per
     if (r.ok) {
       setSemana(r.semana);
       setEtag(r.etag);
-      setAviso(null);
+      if (r.trocas) setTrocas(r.trocas);
+      setAviso(
+        r.semSubstituto
+          ? {
+              texto: `${r.semSubstituto} vaga${r.semSubstituto === 1 ? " ficou" : "s ficaram"} sem substituto: não havia mais ninguém disponível. Marque mais pessoas em "Quem pode servir" e use 🎲 na vaga, ou escolha alguém na lista.`,
+            }
+          : null,
+      );
     } else setAviso({ texto: r.erro, conflito: r.conflito });
   }
   const exec = (op: Operacao) => iniciar(async () => aplicar(await operar(semana.id, etag, op)));
@@ -129,6 +146,17 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, per
       <section className="flex flex-col gap-4">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-black">{evento ? "Programação" : "Cultos"}</h2>
+          <div className="flex flex-wrap justify-end gap-2">
+          {podeEditar && semana.cultos.length > 0 && ativos.some((v) => v.diasHabituais?.length) && (
+            <button
+              className="botao-secundario"
+              disabled={pendente}
+              title="Marca como disponível, em cada culto, quem costuma servir naquele dia da semana (configurado na tela Voluntários). Não desmarca ninguém."
+              onClick={() => exec({ tipo: "marcarHabituais" })}
+            >
+              📅 Marcar pelos dias habituais
+            </button>
+          )}
           {perm.sortear && semana.status === "rascunho" && (
             <button
               className="botao"
@@ -141,6 +169,7 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, per
               🎲 Sortear {evento ? "evento" : "semana"}
             </button>
           )}
+          </div>
         </div>
         {semana.cultos.length === 0 && (
           <p className="text-sm text-suave">{evento ? "Nenhuma programação ainda. Adicione a primeira abaixo, escolhendo o dia." : "Nenhum culto ainda. Adicione o primeiro abaixo."}</p>
@@ -186,6 +215,10 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, per
       {perm.trocar && !fechada && escalados.length > 0 && (
         <AlguemNaoPode escalados={escalados} aoConfirmar={(pessoaId) => exec({ tipo: "naoPode", pessoaId })} />
       )}
+
+      {/* ───── Equilíbrio e trocas ───── */}
+      {ativos.length > 0 && semana.cultos.some((c) => c.vagas.length) && <Equilibrio semana={semana} ativos={ativos} historico={historico} />}
+      {trocas.length > 0 && <HistoricoTrocas trocas={trocas} semana={semana} nome={nome} />}
 
       {/* ───── WhatsApp ───── */}
       <ImagemEscala semana={semana} nome={(id) => nome.get(id)} />
@@ -760,6 +793,112 @@ function AlguemNaoPode({ escalados, aoConfirmar }: { escalados: Voluntario[]; ao
         </button>
       </div>
     </section>
+  );
+}
+
+/**
+ * Quantas vezes cada voluntário ativo está escalado aqui, em quantos cultos foi marcado como
+ * disponível, e o peso acumulado das semanas fechadas (o sorteio prioriza quem tem menos).
+ */
+function Equilibrio({ semana, ativos, historico }: { semana: SemanaDoc; ativos: Voluntario[]; historico: Historico }) {
+  const linhas = useMemo(() => {
+    const n = new Map<string, number>();
+    const disp = new Map<string, number>();
+    for (const c of semana.cultos) {
+      for (const v of c.vagas) if (v.pessoaId) n.set(v.pessoaId, (n.get(v.pessoaId) ?? 0) + 1);
+      for (const id of c.disponiveis) disp.set(id, (disp.get(id) ?? 0) + 1);
+    }
+    return ativos
+      .map((v) => ({ id: v.id, nome: v.nome, aqui: n.get(v.id) ?? 0, disponivel: disp.get(v.id) ?? 0, hist: historico[v.id] ?? 0 }))
+      .sort((a, b) => b.aqui - a.aqui || b.hist - a.hist || a.nome.localeCompare(b.nome, "pt-BR"));
+  }, [semana, ativos, historico]);
+  const max = Math.max(1, ...linhas.map((l) => l.aqui));
+  const parados = linhas.filter((l) => l.disponivel > 0 && l.aqui === 0).length;
+
+  return (
+    <details className="cartao group">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-black">Equilíbrio</h2>
+          <p className="text-sm text-suave">
+            Quem está servindo mais e menos{parados ? ` · ${parados} disponíve${parados === 1 ? "l" : "is"} sem escala` : ""}.
+          </p>
+        </div>
+        <span className="text-suave transition group-open:rotate-180" aria-hidden="true">
+          ▾
+        </span>
+      </summary>
+      <table className="mt-4 w-full text-sm">
+        <thead>
+          <tr className="text-left text-xs text-suave">
+            <th className="py-1 font-semibold">Voluntário</th>
+            <th className="py-1 font-semibold">Aqui</th>
+            <th className="hidden py-1 font-semibold sm:table-cell">Disponível em</th>
+            <th className="py-1 text-right font-semibold" title="Peso das semanas fechadas: metade do anterior + escalas da semana">
+              Histórico
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {linhas.map((l) => (
+            <tr key={l.id} className="border-t border-borda">
+              <td className="py-1.5 pr-2 font-semibold">{l.nome}</td>
+              <td className="py-1.5 pr-2">
+                <div className="flex items-center gap-2">
+                  <span className="w-4 text-right font-bold tabular-nums">{l.aqui}</span>
+                  <span className="h-2 rounded-full bg-marca-solida/80" style={{ width: `${(l.aqui / max) * 80}px` }} aria-hidden="true" />
+                  {l.disponivel > 0 && l.aqui === 0 && <span className="text-xs font-semibold text-marca">disponível, sem escala</span>}
+                </div>
+              </td>
+              <td className="hidden py-1.5 pr-2 text-suave tabular-nums sm:table-cell">
+                {l.disponivel} de {semana.cultos.length}
+              </td>
+              <td className="py-1.5 text-right text-suave tabular-nums">{l.hist.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </details>
+  );
+}
+
+/** Trocas registradas depois de publicar: quem saiu, quem entrou, onde, quando e quem fez. */
+function HistoricoTrocas({ trocas, semana, nome }: { trocas: RegistroTroca[]; semana: SemanaDoc; nome: Map<string, string> }) {
+  const onde = (t: RegistroTroca) => {
+    const c = semana.cultos.find((x) => x.id === t.cultoId);
+    const v = c?.vagas.find((x) => x.id === t.vagaId);
+    return c ? `${v?.rotulo ?? ""} ${c.titulo}${c.turno ? ` · ${c.turno}` : ""}`.trim() : "culto removido";
+  };
+  const quando = (iso: string) =>
+    new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Fortaleza" });
+  return (
+    <details className="cartao group">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-black">Trocas registradas</h2>
+          <p className="text-sm text-suave">
+            {trocas.length} troca{trocas.length === 1 ? "" : "s"} depois de publicar.
+          </p>
+        </div>
+        <span className="text-suave transition group-open:rotate-180" aria-hidden="true">
+          ▾
+        </span>
+      </summary>
+      <ul className="mt-3 flex flex-col gap-2 text-sm">
+        {trocas.map((t) => (
+          <li key={t.id} className="flex flex-wrap items-baseline gap-x-2 border-t border-borda pt-2">
+            <span className="font-semibold">{onde(t)}</span>
+            <span>
+              <span className="text-suave line-through">{t.saiu ? (nome.get(t.saiu) ?? "?") : "—"}</span> →{" "}
+              <span className="font-bold">{t.entrou ? (nome.get(t.entrou) ?? "?") : "ninguém disponível"}</span>
+            </span>
+            <span className="text-xs text-suave">
+              {quando(t.criadoEm)} · {t.feitaPor}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 

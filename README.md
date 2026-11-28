@@ -1,6 +1,6 @@
 # Portal do Ministério de Mídia — IBN Teresina
 
-Portal interno dos líderes de mídia. Primeiro módulo: **escala de voluntários** (sorteio, trocas, saída para o WhatsApp).
+Portal interno dos líderes de mídia. Primeiro módulo: **escala de voluntários** — semanas e **eventos** (conferência, acampamento), sorteio respeitando funções e dias habituais, trocas registradas, equilíbrio e saída para o WhatsApp (texto e imagem 1080×1350).
 
 **Stack:** Next.js 16 · Tailwind v4 · Netlify Blobs (dados) · login próprio (usuário + senha) · deploy no Netlify.
 

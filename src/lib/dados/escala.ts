@@ -15,14 +15,16 @@ export type Voluntario = {
   id: string;
   nome: string;
   habilidades: string[]; // ids das funções que sabe fazer; vazio = faz qualquer função
+  diasHabituais?: number[]; // dias da semana em que costuma servir (0 = dom); vazio = não configurado
   ativo: boolean;
   criadoEm: string;
 };
 
 export async function atualizarVoluntario(
   id: string,
-  m: { nome?: string; habilidades?: string[]; ativo?: boolean },
+  m: { nome?: string; habilidades?: string[]; diasHabituais?: number[]; ativo?: boolean },
 ): Promise<Voluntario> {
+  if (m.diasHabituais && m.diasHabituais.some((d) => !Number.isInteger(d) || d < 0 || d > 6)) throw new Error("Dia da semana inválido");
   const nome = m.nome?.trim().replace(/\s+/g, " ");
   if (m.nome !== undefined && !nome) throw new Error("Informe o nome do voluntário");
   if (nome) {
@@ -34,6 +36,7 @@ export async function atualizarVoluntario(
     ...v,
     nome: nome || v.nome,
     habilidades: m.habilidades ? [...new Set(m.habilidades)] : v.habilidades,
+    diasHabituais: m.diasHabituais ? [...new Set(m.diasHabituais)].sort() : v.diasHabituais,
     ativo: m.ativo ?? v.ativo,
   }));
 }

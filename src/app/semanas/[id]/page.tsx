@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { exigirUsuario } from "@/lib/auth/servidor.ts";
 import { pode } from "@/lib/auth/permissoes.ts";
-import { lerSemana, listarFuncoes, listarVoluntarios } from "@/lib/dados/escala.ts";
+import { lerHistorico, lerSemana, listarFuncoes, listarTrocas, listarVoluntarios } from "@/lib/dados/escala.ts";
 import { Topo } from "../../topo";
 import { Editor, type Permissoes } from "./editor";
 
@@ -20,7 +20,13 @@ export default function PaginaSemana({ params }: PageProps<"/semanas/[id]">) {
 async function Conteudo({ params }: { params: PageProps<"/semanas/[id]">["params"] }) {
   const u = await exigirUsuario();
   const { id } = await params;
-  const [registro, voluntarios, funcoes] = await Promise.all([lerSemana(id), listarVoluntarios(), listarFuncoes()]);
+  const [registro, voluntarios, funcoes, historico, trocas] = await Promise.all([
+    lerSemana(id),
+    listarVoluntarios(),
+    listarFuncoes(),
+    lerHistorico(),
+    listarTrocas(id),
+  ]);
   if (!registro) notFound();
 
   const perm: Permissoes = {
@@ -40,7 +46,15 @@ async function Conteudo({ params }: { params: PageProps<"/semanas/[id]">["params
       <Link href="/" className="-mb-1 text-sm font-semibold text-suave hover:text-marca">
         ← Semanas
       </Link>
-      <Editor inicial={registro.dados} etagInicial={registro.etag} voluntariosIniciais={voluntarios} funcoes={funcoes} perm={perm} />
+      <Editor
+        inicial={registro.dados}
+        etagInicial={registro.etag}
+        voluntariosIniciais={voluntarios}
+        funcoes={funcoes}
+        historico={historico}
+        trocasIniciais={trocas}
+        perm={perm}
+      />
     </>
   );
 }

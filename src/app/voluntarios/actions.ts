@@ -34,7 +34,10 @@ export async function novoVoluntario(nome: string, habilidades: string[]): Promi
   });
 }
 
-export async function editarVoluntario(id: string, m: { nome?: string; habilidades?: string[]; ativo?: boolean }): Promise<Resposta> {
+export async function editarVoluntario(
+  id: string,
+  m: { nome?: string; habilidades?: string[]; diasHabituais?: number[]; ativo?: boolean },
+): Promise<Resposta> {
   return executar(async () => {
     await exigirPermissao("voluntario", "editar");
     await atualizarVoluntario(id, m);

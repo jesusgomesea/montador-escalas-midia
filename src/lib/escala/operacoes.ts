@@ -11,7 +11,7 @@ import {
   type Troca,
 } from "./sorteio.ts";
 import type { Acao } from "../auth/permissoes.ts";
-import { diferencaDias, ehData } from "./datas.ts";
+import { diaDaSemana, diferencaDias, ehData } from "./datas.ts";
 
 export type StatusSemana = "rascunho" | "publicada" | "fechada";
 
@@ -37,6 +37,7 @@ export type Operacao =
   | { tipo: "removerVaga"; cultoId: string; vagaId: string }
   | { tipo: "disponivel"; cultoId: string; pessoaId: string; marcado: boolean }
   | { tipo: "disponivelTodos"; cultoId: string; marcado: boolean }
+  | { tipo: "marcarHabituais" } // marca, em todos os cultos, quem costuma servir naquele dia da semana
   | { tipo: "definirVaga"; cultoId: string; vagaId: string; pessoaId: string | null }
   | { tipo: "travar"; cultoId: string; vagaId: string; travada: boolean }
   | { tipo: "sortear" }
@@ -55,6 +56,7 @@ export const permissaoDe: Record<Operacao["tipo"], Acao<"escala">> = {
   removerVaga: "editar",
   disponivel: "editar",
   disponivelTodos: "editar",
+  marcarHabituais: "editar",
   definirVaga: "editar",
   travar: "editar",
   sortear: "sortear",
@@ -67,6 +69,7 @@ export type Contexto = {
   hist: Historico;
   novoId: () => string;
   funcoes?: { id: string; emoji: string }[]; // funções cadastradas (para vagas por função)
+  habituais?: Record<string, number[]>; // voluntário → dias da semana em que costuma servir (0 = dom)
   rand?: () => number;
 };
 
@@ -208,6 +211,18 @@ export function aplicarOperacao(
     case "disponivelTodos":
       culto(s, op.cultoId).disponiveis = op.marcado ? ctx.pessoas.map((p) => p.id) : [];
       break;
+    case "marcarHabituais": {
+      // Só soma marcações (não desmarca ninguém) e só usa quem configurou os dias habituais.
+      const ativos = new Set(ctx.pessoas.map((p) => p.id));
+      const comDias = Object.entries(ctx.habituais ?? {}).filter(([id, dias]) => ativos.has(id) && dias.length);
+      if (!comDias.length) throw new ErroEscala("Nenhum voluntário tem dias habituais configurados (tela Voluntários).");
+      for (const c of s.cultos) {
+        const diaSemana = c.data ? diaDaSemana(c.data) : c.dia;
+        const marcar = comDias.filter(([, dias]) => dias.includes(diaSemana)).map(([id]) => id);
+        c.disponiveis = [...new Set([...c.disponiveis, ...marcar])];
+      }
+      break;
+    }
     case "definirVaga": {
       const c = culto(s, op.cultoId);
       const v = vaga(c, op.vagaId);

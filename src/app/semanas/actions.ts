@@ -13,8 +13,10 @@ import {
   lerHistorico,
   lerSemana,
   listarFuncoes,
+  listarTrocas,
   listarVoluntarios,
   registrarTrocas,
+  type RegistroTroca,
   salvarComoModelo,
   salvarSemana,
   type Voluntario,
@@ -22,7 +24,8 @@ import {
 import { aplicarOperacao, ErroEscala, permissaoDe, type Operacao, type SemanaDoc } from "@/lib/escala/operacoes.ts";
 
 export type Resultado =
-  | { ok: true; semana: SemanaDoc; etag: string }
+  // trocas: lista atualizada, quando houve troca; semSubstituto: vagas que a troca deixou vazias
+  | { ok: true; semana: SemanaDoc; etag: string; trocas?: RegistroTroca[]; semSubstituto?: number }
   | { ok: false; erro: string; conflito?: boolean };
 
 function falha(e: unknown): Resultado {
@@ -49,11 +52,14 @@ export async function operar(id: string, etag: string, op: Operacao): Promise<Re
       pessoas: comoPessoas(voluntarios.filter((v) => v.ativo)),
       hist,
       funcoes,
+      habituais: Object.fromEntries(voluntarios.map((v) => [v.id, v.diasHabituais ?? []])),
       novoId,
     });
     const novoEtag = await salvarSemana(semana, r.etag);
-    if (trocas.length) await registrarTrocas(id, trocas, u.usuario);
-    return { ok: true, semana, etag: novoEtag };
+    if (!trocas.length) return { ok: true, semana, etag: novoEtag };
+    await registrarTrocas(id, trocas, u.usuario);
+    const semSubstituto = trocas.filter((t) => t.saiu && !t.entrou).length;
+    return { ok: true, semana, etag: novoEtag, trocas: await listarTrocas(id), ...(semSubstituto ? { semSubstituto } : {}) };
   } catch (e) {
     return falha(e);
   }

@@ -105,6 +105,21 @@ test("evento: cultos por dia, em ordem, sem sair do período", () => {
   assert.equal(r.cultos[0].titulo, "Abertura");
 });
 
+test("dias habituais: marca por dia da semana, sem desmarcar e só quem configurou", () => {
+  const c3: Contexto = { ...ctx, habituais: { p0: [0], p1: [3, 0], p2: [] } }; // Ana dom; Bia qua e dom; Caio sem configuração
+  let s = montar({ tipo: "addCulto", titulo: "Domingo", turno: "", dia: 0 }, { tipo: "addCulto", titulo: "Quarta", turno: "", dia: 3 });
+  s = aplicarOperacao(s, { tipo: "disponivel", cultoId: s.cultos[1].id, pessoaId: "p2", marcado: true }, c3).semana; // Caio marcado à mão
+  s = aplicarOperacao(s, { tipo: "marcarHabituais" }, c3).semana;
+  assert.deepEqual(s.cultos[0].disponiveis.sort(), ["p0", "p1"]);
+  assert.deepEqual(s.cultos[1].disponiveis.sort(), ["p1", "p2"]); // Caio continua (não desmarca)
+  // evento: usa o dia da semana da data
+  let ev: SemanaDoc = { ...base(), tipo: "evento", inicio: "2026-12-02", fim: "2026-12-03" }; // qua e qui
+  ev = aplicarOperacao(ev, { tipo: "addCulto", titulo: "Abertura", turno: "", dia: 0, data: "2026-12-02" }, c3).semana;
+  ev = aplicarOperacao(ev, { tipo: "marcarHabituais" }, c3).semana;
+  assert.deepEqual(ev.cultos[0].disponiveis, ["p1"]);
+  assert.throws(() => aplicarOperacao(s, { tipo: "marcarHabituais" }, ctx), /dias habituais/);
+});
+
 test("semana fechada não aceita alteração", () => {
   const s = { ...base(), status: "fechada" as const };
   assert.throws(() => aplicarOperacao(s, { tipo: "editarSemana", campos: { titulo: "x" } }, ctx), /fechada/);
