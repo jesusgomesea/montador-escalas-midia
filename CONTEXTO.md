@@ -25,7 +25,8 @@
 2. ~~Camada de dados no Blobs e login.~~ Feito (`src/lib/dados`, `src/lib/auth`, tela `/login`).
 3. ~~Script do primeiro admin.~~ Feito (`npm run criar-admin`).
 4. ~~Semana: cultos, disponíveis (começam vazios), vagas, sortear, travar, 🎲, "alguém não pode?", publicar, fechar, modelos, texto do WhatsApp.~~ Feito (cadastro rápido de voluntários dentro da semana).
-   Falta: tela própria de voluntários (habilidades, editar, desativar) · tela de usuários (admin) · lista de trocas na tela.
+   Falta: tela própria de voluntários (habilidades, editar, desativar) · lista de trocas na tela.
+   ~~Tela de usuários (admin): criar, papel, senha, bloquear; proteção do último Admin.~~ Feito (`/usuarios`).
 5. ~~Visual: Liquid Glass com as cores da igreja, claro/escuro (automático + botão), logos em `public/marca/` (logo-tema-claro = texto preto; logo-tema-escuro = texto branco), imagem 1080×1350 branca com vermelho para o WhatsApp.~~ Feito.
    Telas previstas no início: login · usuários (admin) · voluntários (com habilidades) · semana (cultos, disponíveis, vagas, sortear, travar, 🎲, troca) · saída para o WhatsApp (texto, imagem com logo).
 5. Visual: identidade da igreja (branco, vermelho #CC0000/#d10000, preto em negrito, Montserrat), Liquid Glass, claro/escuro. Logos: logo-clara.png e logo-escura.png.

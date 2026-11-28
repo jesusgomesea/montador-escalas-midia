@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { nomePapel } from "@/lib/auth/permissoes.ts";
+import { nomePapel, pode } from "@/lib/auth/permissoes.ts";
 import type { UsuarioPublico } from "@/lib/dados/usuarios.ts";
 import { sair } from "./login/actions";
 import { Logo } from "./logo";
@@ -13,6 +13,11 @@ export function Topo({ usuario }: { usuario: UsuarioPublico }) {
         <Logo className="h-9 w-auto sm:h-11" />
       </Link>
       <div className="flex min-w-0 items-center gap-2">
+        {pode(usuario.papel, "usuario", "ver") && (
+          <Link href="/usuarios" className="botao-secundario">
+            Usuários
+          </Link>
+        )}
         <div className="hidden min-w-0 text-right sm:block">
           <p className="truncate text-sm font-bold leading-tight">{usuario.nome.split(" ")[0]}</p>
           <p className="truncate text-xs text-suave">{nomePapel[usuario.papel]}</p>

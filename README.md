@@ -38,7 +38,8 @@ npm run dev              # abre em http://localhost:3000
 
 ## Login e permissões
 
-- Sem cadastro aberto: só o Admin cria contas. O login é o nome de usuário (`claudio.silva`), sem e-mail.
+- Sem cadastro aberto: só o Admin cria contas, na tela **Usuários** (`/usuarios`). O login é o nome de usuário (`claudio.silva`, sugerido a partir do nome), sem e-mail.
+- Na tela Usuários o Admin cria contas, muda o papel, troca senhas e bloqueia/desbloqueia. Ninguém bloqueia ou rebaixa a si mesmo, e o último Admin ativo é protegido.
 - **Admin:** tudo, inclusive contas. **Líder:** monta, sorteia, troca, publica e fecha a semana; cadastra e edita voluntários.
   Para mudar, edite `src/lib/auth/permissoes.ts`.
 - Cinco senhas erradas seguidas travam o usuário por 15 minutos. Trocar a senha, bloquear a conta ou mudar o papel derruba as sessões abertas dela.
