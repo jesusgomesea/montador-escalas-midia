@@ -212,6 +212,42 @@ body {
   .botao-secundario:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 
+/* ---------- Efeitos leves (só CSS, sem JS) ----------
+   .surgir: aparece ao entrar na tela, usando animação ligada à rolagem (scroll-driven).
+   Só onde o navegador suporta; nos demais, o conteúdo simplesmente já está lá. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .surgir {
+      animation: surgir linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 40%;
+    }
+  }
+}
+@keyframes surgir {
+  from { opacity: 0; transform: translateY(18px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Prévia da landing flutuando devagar (transform = barato para o navegador). */
+@media (prefers-reduced-motion: no-preference) {
+  .previa { animation: flutuar 7s ease-in-out infinite alternate; }
+  .previa-2 { animation: flutuar 9s ease-in-out -3s infinite alternate-reverse; }
+}
+@keyframes flutuar {
+  from { transform: translateY(0) rotate(-1deg); }
+  to { transform: translateY(-10px) rotate(0.5deg); }
+}
+
+.titulo-landing {
+  background: linear-gradient(180deg, var(--texto) 55%, color-mix(in srgb, var(--texto) 70%, var(--marca)));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-wrap: balance;
+}
+.titulo-landing .text-marca { -webkit-text-fill-color: var(--marca); }
+
 /* ---------- Acessibilidade ---------- */
 :focus-visible { outline: 2px solid var(--marca); outline-offset: 3px; }
 @media (prefers-reduced-transparency: reduce) {

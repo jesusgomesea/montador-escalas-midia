@@ -9,7 +9,7 @@ import { Editor, type Permissoes } from "./editor";
 
 export default function PaginaSemana({ params }: PageProps<"/semanas/[id]">) {
   return (
-    <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-5 p-4">
+    <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-4 sm:px-6 lg:px-10">
       <Suspense fallback={<p className="text-sm opacity-60">Carregando semana…</p>}>
         <Conteudo params={params} />
       </Suspense>

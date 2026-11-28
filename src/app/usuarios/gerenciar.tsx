@@ -49,6 +49,7 @@ export function Gerenciar({ inicial, eu }: { inicial: UsuarioPublico[]; eu: stri
             {ativos} ativa{ativos === 1 ? "" : "s"} de {usuarios.length}
           </span>
         </div>
+        <div className="grid items-start gap-3 lg:grid-cols-2">
         {usuarios.map((u) => (
           <LinhaConta
             key={u.usuario}
@@ -58,6 +59,7 @@ export function Gerenciar({ inicial, eu }: { inicial: UsuarioPublico[]; eu: stri
             alterar={(m) => executar(() => alterarConta(u.usuario, m))}
           />
         ))}
+        </div>
       </section>
     </div>
   );

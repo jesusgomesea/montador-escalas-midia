@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { exigirUsuario } from "@/lib/auth/servidor.ts";
+import { usuarioAtual } from "@/lib/auth/servidor.ts";
+import type { UsuarioPublico } from "@/lib/dados/usuarios.ts";
+import { Landing } from "./landing";
 import { nomePapel, pode } from "@/lib/auth/permissoes.ts";
 import { listarModelos, listarSemanas, type ResumoSemana } from "@/lib/dados/escala.ts";
 import { ddmm, hoje, periodo, somarDias } from "@/lib/escala/datas.ts";
@@ -10,16 +12,23 @@ import { Topo } from "./topo";
 
 export default function Inicio() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 p-4">
-      <Suspense fallback={<p className="text-sm opacity-60">Carregando…</p>}>
-        <Painel />
-      </Suspense>
-    </main>
+    <Suspense fallback={<p className="p-6 text-sm opacity-60">Carregando…</p>}>
+      <Painel />
+    </Suspense>
   );
 }
 
 async function Painel() {
-  const u = await exigirUsuario();
+  const u = await usuarioAtual();
+  if (!u) return <Landing />; // sem login: página de apresentação
+  return (
+    <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-4 sm:px-6 lg:px-10">
+      <PainelLogado u={u} />
+    </main>
+  );
+}
+
+async function PainelLogado({ u }: { u: UsuarioPublico }) {
   const [escalas, modelos] = await Promise.all([listarSemanas(), listarModelos()]);
   const eventos = escalas.filter((s) => s.tipo === "evento");
   const semanas = escalas.filter((s) => s.tipo !== "evento");
@@ -41,16 +50,16 @@ async function Painel() {
       {pode(u.papel, "escala", "editar") && <NovaSemana modelos={modelos.map((m) => ({ id: m.id, nome: m.nome }))} />}
 
       {proximos.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-lg font-black">Próximos eventos</h2>
+        <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <h2 className="col-span-full text-lg font-black">Próximos eventos</h2>
           {proximos.map((s) => (
             <ItemEscala key={s.id} s={s} />
           ))}
         </section>
       )}
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-black">Semanas</h2>
+      <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <h2 className="col-span-full text-lg font-black">Semanas</h2>
         {semanas.length === 0 && <p className="text-sm text-suave">Nenhuma semana ainda. Crie a primeira acima.</p>}
         {semanas.map((s) => (
           <ItemEscala key={s.id} s={s} />
@@ -58,8 +67,8 @@ async function Painel() {
       </section>
 
       {passados.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-lg font-black">Eventos anteriores</h2>
+        <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <h2 className="col-span-full text-lg font-black">Eventos anteriores</h2>
           {passados.map((s) => (
             <ItemEscala key={s.id} s={s} />
           ))}

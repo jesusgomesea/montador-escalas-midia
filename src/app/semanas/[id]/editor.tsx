@@ -2,7 +2,7 @@
 // Editor da semana. Cada clique vira uma Operacao enviada ao servidor, que aplica, salva com
 // o ETag e devolve a semana atualizada. Se outra pessoa salvou antes, aparece o aviso de conflito.
 import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
+import { Fragment, useMemo, useState, useTransition } from "react";
 import type { Funcao, RegistroTroca, Voluntario } from "@/lib/dados/escala.ts";
 import type { Historico } from "@/lib/escala/sorteio.ts";
 import { DIAS, type Operacao, type SemanaDoc } from "@/lib/escala/operacoes.ts";
@@ -143,8 +143,8 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, his
       />
 
       {/* ───── Cultos ───── */}
-      <section className="flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-3">
+      <section className="grid items-start gap-4 xl:grid-cols-2">
+        <div className="col-span-full flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-black">{evento ? "Programação" : "Cultos"}</h2>
           <div className="flex flex-wrap justify-end gap-2">
           {podeEditar && semana.cultos.length > 0 && ativos.some((v) => v.diasHabituais?.length) && (
@@ -172,16 +172,16 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, his
           </div>
         </div>
         {semana.cultos.length === 0 && (
-          <p className="text-sm text-suave">{evento ? "Nenhuma programação ainda. Adicione a primeira abaixo, escolhendo o dia." : "Nenhum culto ainda. Adicione o primeiro abaixo."}</p>
+          <p className="col-span-full text-sm text-suave">{evento ? "Nenhuma programação ainda. Adicione a primeira abaixo, escolhendo o dia." : "Nenhum culto ainda. Adicione o primeiro abaixo."}</p>
         )}
         {semana.cultos.map((c, i) => {
           const anterior = semana.cultos[i - 1];
           const proximo = semana.cultos[i + 1];
           const abreDia = evento && !!c.data && c.data !== anterior?.data;
           return (
-            <div key={c.id} className="flex flex-col gap-3">
+            <Fragment key={c.id}>
               {abreDia && (
-                <h3 className="mt-2 flex items-center gap-2 text-sm font-black tracking-wide text-marca uppercase">
+                <h3 className="col-span-full mt-2 flex items-center gap-2 text-sm font-black tracking-wide text-marca uppercase">
                   <span className="h-0.5 w-6 rounded bg-marca" aria-hidden="true" />
                   {rotuloLongo(c.data!)}
                 </h3>
@@ -199,15 +199,17 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, his
                 podeSortear={perm.sortear && !fechada}
                 exec={exec}
               />
-            </div>
+            </Fragment>
           );
         })}
         {podeEditar && (
-          <NovoCulto
-            diasEvento={diasEvento}
-            inicioSemana={evento ? undefined : semana.inicio}
-            aoAdicionar={(titulo, turno, dia, data) => exec({ tipo: "addCulto", titulo, turno, dia, ...(data ? { data } : {}) })}
-          />
+          <div className="col-span-full">
+            <NovoCulto
+              diasEvento={diasEvento}
+              inicioSemana={evento ? undefined : semana.inicio}
+              aoAdicionar={(titulo, turno, dia, data) => exec({ tipo: "addCulto", titulo, turno, dia, ...(data ? { data } : {}) })}
+            />
+          </div>
         )}
       </section>
 

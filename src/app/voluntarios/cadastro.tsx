@@ -46,9 +46,11 @@ export function Cadastro({ inicial, perm }: { inicial: Dados; perm: Perm }) {
         </div>
         {perm.criarVoluntario && <NovoVoluntario funcoes={dados.funcoes} pendente={pendente} exec={exec} />}
         {ativos.length === 0 && <p className="text-sm text-suave">Nenhum voluntário ativo ainda.</p>}
+        <div className="grid items-start gap-3 lg:grid-cols-2 2xl:grid-cols-3">
         {ativos.map((v) => (
           <LinhaVoluntario key={v.id} v={v} funcoes={dados.funcoes} podeEditar={perm.editarVoluntario} pendente={pendente} exec={exec} />
         ))}
+        </div>
         {inativos.length > 0 && (
           <button className="self-start text-sm font-semibold text-suave hover:text-marca" onClick={() => setVerInativos((x) => !x)}>
             {verInativos ? "Esconder" : "Mostrar"} inativos ({inativos.length})

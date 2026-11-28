@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Voluntários · Mídia IBN Teresina"
 
 export default function PaginaVoluntarios() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5 p-4">
+    <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-4 sm:px-6 lg:px-10">
       <Suspense fallback={<p className="text-sm text-suave">Carregando…</p>}>
         <Conteudo />
       </Suspense>
