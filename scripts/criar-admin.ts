@@ -15,23 +15,41 @@ const local = producao ? null : await conectarBlobsLocal();
 if (local) process.env.BLOBS_LOCAL_URL = local.url;
 console.log(producao ? "→ Gravando no Blobs do Netlify (produção)" : `→ Gravando no Blobs local (${local!.url})`);
 
-const rl = createInterface({ input: stdin, output: stdout, terminal: true });
-
-// Pergunta sem mostrar o que é digitado.
-async function perguntarOculto(texto: string): Promise<string> {
-  const r = rl as unknown as { _writeToOutput: (s: string) => void };
-  const original = r._writeToOutput.bind(rl);
-  r._writeToOutput = (s: string) => original(s.startsWith(texto) ? s : s.replace(/[^\r\n]/g, ""));
-  const resposta = await rl.question(texto);
-  r._writeToOutput = original;
-  stdout.write("\n");
-  return resposta;
+// Pergunta sem mostrar o que é digitado: lê tecla a tecla em modo "raw" do terminal.
+function perguntarOculto(texto: string): Promise<string> {
+  return new Promise((ok) => {
+    stdout.write(texto);
+    const tty = stdin.isTTY;
+    if (tty) stdin.setRawMode(true);
+    stdin.setEncoding("utf8");
+    stdin.resume();
+    let valor = "";
+    const aoDigitar = (pedaco: string) => {
+      for (const c of pedaco) {
+        if (c === "\r" || c === "\n") {
+          stdin.off("data", aoDigitar);
+          if (tty) stdin.setRawMode(false);
+          stdin.pause();
+          stdout.write("\n");
+          ok(valor);
+          return;
+        }
+        if (c === "\u0003") process.exit(130); // Ctrl+C
+        if (c === "\u007f" || c === "\b") valor = valor.slice(0, -1); // Backspace
+        else if (c >= " ") valor += c;
+      }
+    };
+    stdin.on("data", aoDigitar);
+  });
 }
 
 try {
+  // Perguntas visíveis com o readline; ele é fechado antes das senhas para não ecoar nada.
+  const rl = createInterface({ input: stdin, output: stdout });
   const nome = (await rl.question("Nome completo: ")).trim();
   const sugestao = await sugerirUsuario(nome);
   const usuario = (await rl.question(`Usuário [${sugestao}]: `)).trim() || sugestao;
+  rl.close();
   let senha = "";
   for (;;) {
     senha = await perguntarOculto(`Senha (mín. ${SENHA_MINIMA} caracteres): `);
@@ -45,6 +63,6 @@ try {
   console.error(`\n✖ ${(e as Error).message}`);
   process.exitCode = 1;
 } finally {
-  rl.close();
   await local?.parar();
+  process.exit(); // conexões abertas (stdin, keep-alive) não seguram o terminal
 }
