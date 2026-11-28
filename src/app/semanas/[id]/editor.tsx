@@ -1,0 +1,596 @@
+"use client";
+// Editor da semana. Cada clique vira uma Operacao enviada ao servidor, que aplica, salva com
+// o ETag e devolve a semana atualizada. Se outra pessoa salvou antes, aparece o aviso de conflito.
+import { useMemo, useState, useTransition } from "react";
+import type { Voluntario } from "@/lib/dados/escala.ts";
+import { DIAS, type Operacao, type SemanaDoc } from "@/lib/escala/operacoes.ts";
+import { textoWhatsApp, type Culto } from "@/lib/escala/sorteio.ts";
+import { SeloStatus } from "../../selo-status";
+import { adicionarVoluntario, apagar, fechar, operar, publicar, salvarModelo, type Resultado } from "../actions";
+
+export type Permissoes = {
+  editar: boolean;
+  sortear: boolean;
+  trocar: boolean;
+  publicar: boolean;
+  fechar: boolean;
+  apagar: boolean;
+  criarVoluntario: boolean;
+  criarModelo: boolean;
+};
+
+type Props = { inicial: SemanaDoc; etagInicial: string; voluntariosIniciais: Voluntario[]; perm: Permissoes };
+
+export function Editor({ inicial, etagInicial, voluntariosIniciais, perm }: Props) {
+  const [semana, setSemana] = useState(inicial);
+  const [etag, setEtag] = useState(etagInicial);
+  const [voluntarios, setVoluntarios] = useState(voluntariosIniciais);
+  const [aviso, setAviso] = useState<{ texto: string; conflito?: boolean; ok?: boolean } | null>(null);
+  const [pendente, iniciar] = useTransition();
+
+  const fechada = semana.status === "fechada";
+  const podeEditar = perm.editar && !fechada;
+  const ativos = useMemo(() => voluntarios.filter((v) => v.ativo), [voluntarios]);
+  const nome = useMemo(() => new Map(voluntarios.map((v) => [v.id, v.nome])), [voluntarios]);
+  const escalados = useMemo(() => {
+    const ids = new Set(semana.cultos.flatMap((c) => c.vagas.map((v) => v.pessoaId).filter(Boolean) as string[]));
+    return voluntarios.filter((v) => ids.has(v.id));
+  }, [semana, voluntarios]);
+
+  function aplicar(r: Resultado) {
+    if (r.ok) {
+      setSemana(r.semana);
+      setEtag(r.etag);
+      setAviso(null);
+    } else setAviso({ texto: r.erro, conflito: r.conflito });
+  }
+  const exec = (op: Operacao) => iniciar(async () => aplicar(await operar(semana.id, etag, op)));
+
+  return (
+    <div className={`flex flex-col gap-5 ${pendente ? "cursor-progress" : ""}`}>
+      {aviso && (
+        <div
+          role="alert"
+          className={`sticky top-2 z-10 flex items-start justify-between gap-3 rounded-xl border p-3 text-sm font-semibold shadow-sm ${
+            aviso.ok ? "border-borda bg-superficie" : "border-marca bg-fundo text-marca"
+          }`}
+        >
+          <span>{aviso.texto}</span>
+          {aviso.conflito ? (
+            <button className="botao-secundario shrink-0" onClick={() => location.reload()}>
+              Recarregar
+            </button>
+          ) : (
+            <button className="shrink-0 opacity-60 hover:opacity-100" onClick={() => setAviso(null)} aria-label="Fechar aviso">
+              ✕
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* ───── Cabeçalho ───── */}
+      <section className="cartao flex flex-col gap-3">
+        <div className="flex items-start justify-between gap-3">
+          <CampoTexto
+            valor={semana.titulo}
+            desativado={!podeEditar}
+            className="campo w-full text-xl font-black"
+            aoSalvar={(titulo) => exec({ tipo: "editarSemana", campos: { titulo } })}
+            rotuloAcessivel="Título da semana"
+          />
+          <SeloStatus status={semana.status} />
+        </div>
+        <div className="grid gap-3 sm:grid-cols-[1fr_2fr]">
+          <CampoTexto
+            valor={semana.referencia}
+            desativado={!podeEditar}
+            placeholder="Referência (ex.: Salmos 37:5)"
+            aoSalvar={(referencia) => exec({ tipo: "editarSemana", campos: { referencia } })}
+            rotuloAcessivel="Referência"
+          />
+          <CampoTexto
+            valor={semana.versiculo}
+            desativado={!podeEditar}
+            placeholder="Versículo"
+            aoSalvar={(versiculo) => exec({ tipo: "editarSemana", campos: { versiculo } })}
+            rotuloAcessivel="Versículo"
+          />
+        </div>
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <input
+            type="checkbox"
+            checked={semana.evitarMesmoDia}
+            disabled={!podeEditar}
+            onChange={(e) => exec({ tipo: "editarSemana", campos: { evitarMesmoDia: e.target.checked } })}
+            className="size-4 accent-marca"
+          />
+          Evitar a mesma pessoa em dois cultos do mesmo dia
+        </label>
+      </section>
+
+      {/* ───── Voluntários (cadastro rápido) ───── */}
+      <Voluntarios
+        ativos={ativos}
+        podeCriar={perm.criarVoluntario && !fechada}
+        aoCriar={(v) => setVoluntarios((vs) => [...vs, v].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")))}
+        aoErro={(texto) => setAviso({ texto })}
+      />
+
+      {/* ───── Cultos ───── */}
+      <section className="flex flex-col gap-4">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-lg font-black">Cultos</h2>
+          {perm.sortear && semana.status === "rascunho" && (
+            <button
+              className="botao"
+              disabled={pendente || !semana.cultos.some((c) => c.vagas.length)}
+              onClick={() => {
+                const preenchidas = semana.cultos.some((c) => c.vagas.some((v) => v.pessoaId && !v.travada));
+                if (!preenchidas || confirm("Sortear de novo todas as vagas que não estão travadas (🔒)?")) exec({ tipo: "sortear" });
+              }}
+            >
+              🎲 Sortear semana
+            </button>
+          )}
+        </div>
+        {semana.cultos.length === 0 && <p className="text-sm opacity-70">Nenhum culto ainda. Adicione o primeiro abaixo.</p>}
+        {semana.cultos.map((c, i) => (
+          <CartaoCulto
+            key={c.id}
+            culto={c}
+            primeiro={i === 0}
+            ultimo={i === semana.cultos.length - 1}
+            ativos={ativos}
+            nome={nome}
+            podeEditar={podeEditar}
+            podeSortear={perm.sortear && !fechada}
+            exec={exec}
+          />
+        ))}
+        {podeEditar && <NovoCulto aoAdicionar={(titulo, turno, dia) => exec({ tipo: "addCulto", titulo, turno, dia })} />}
+      </section>
+
+      {/* ───── Troca ───── */}
+      {perm.trocar && !fechada && escalados.length > 0 && (
+        <AlguemNaoPode escalados={escalados} aoConfirmar={(pessoaId) => exec({ tipo: "naoPode", pessoaId })} />
+      )}
+
+      {/* ───── WhatsApp ───── */}
+      <TextoWhatsApp texto={textoWhatsApp(semana, voluntarios.map((v) => ({ id: v.id, nome: v.nome, habilidades: v.habilidades })))} />
+
+      {/* ───── Ações da semana ───── */}
+      <section className="cartao flex flex-wrap gap-2">
+        {perm.publicar && !fechada && (
+          <button
+            className={semana.status === "rascunho" ? "botao" : "botao-secundario"}
+            disabled={pendente}
+            onClick={() => iniciar(async () => aplicar(await publicar(semana.id, etag, semana.status === "rascunho")))}
+          >
+            {semana.status === "rascunho" ? "Publicar" : "Voltar para rascunho"}
+          </button>
+        )}
+        {perm.fechar && !fechada && (
+          <button
+            className="botao-secundario"
+            disabled={pendente}
+            onClick={() => {
+              if (confirm("Fechar a semana? Ela fica só para consulta e as escalas entram no histórico do sorteio."))
+                iniciar(async () => aplicar(await fechar(semana.id, etag)));
+            }}
+          >
+            Fechar semana
+          </button>
+        )}
+        {perm.criarModelo && semana.cultos.length > 0 && (
+          <button
+            className="botao-secundario"
+            disabled={pendente}
+            onClick={() => {
+              const n = prompt("Nome do modelo (ex.: Semana normal):");
+              if (n)
+                iniciar(async () => {
+                  const r = await salvarModelo(semana.id, n);
+                  setAviso(r.ok ? { texto: `Modelo "${n}" salvo. Ele aparece ao criar uma nova semana.`, ok: true } : { texto: r.erro! });
+                });
+            }}
+          >
+            Salvar como modelo
+          </button>
+        )}
+        {perm.apagar && (
+          <button
+            className="botao-secundario ml-auto hover:!border-marca"
+            disabled={pendente}
+            onClick={() => {
+              if (confirm("Apagar esta semana de vez? Não dá para desfazer."))
+                iniciar(async () => {
+                  const r = await apagar(semana.id);
+                  if (r) setAviso({ texto: r.erro });
+                });
+            }}
+          >
+            Apagar semana
+          </button>
+        )}
+      </section>
+    </div>
+  );
+}
+
+// ─────────────────────────── Peças ───────────────────────────
+
+/** Campo que salva ao sair dele (ou Enter), só se o valor mudou. */
+function CampoTexto(props: {
+  valor: string;
+  aoSalvar: (v: string) => void;
+  desativado?: boolean;
+  placeholder?: string;
+  className?: string;
+  rotuloAcessivel: string;
+}) {
+  return (
+    <input
+      key={props.valor}
+      defaultValue={props.valor}
+      disabled={props.desativado}
+      placeholder={props.placeholder}
+      aria-label={props.rotuloAcessivel}
+      className={props.className ?? "campo w-full"}
+      onBlur={(e) => e.target.value.trim() !== props.valor && props.aoSalvar(e.target.value)}
+      onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+    />
+  );
+}
+
+function Voluntarios(props: {
+  ativos: Voluntario[];
+  podeCriar: boolean;
+  aoCriar: (v: Voluntario) => void;
+  aoErro: (t: string) => void;
+}) {
+  const [nome, setNome] = useState("");
+  const [pendente, iniciar] = useTransition();
+  const enviar = () =>
+    nome.trim() &&
+    iniciar(async () => {
+      const r = await adicionarVoluntario(nome);
+      if (r.ok) {
+        props.aoCriar(r.voluntario);
+        setNome("");
+      } else props.aoErro(r.erro);
+    });
+
+  return (
+    <section className="cartao flex flex-col gap-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-lg font-black">Voluntários</h2>
+        <span className="text-sm opacity-60">{props.ativos.length} cadastrados</span>
+      </div>
+      {props.ativos.length === 0 && <p className="text-sm opacity-70">Cadastre os voluntários para poder marcá-los nos cultos.</p>}
+      <div className="flex flex-wrap gap-1.5">
+        {props.ativos.map((v) => (
+          <span key={v.id} className="rounded-full border border-borda px-2.5 py-0.5 text-sm font-medium">
+            {v.nome}
+          </span>
+        ))}
+      </div>
+      {props.podeCriar && (
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            enviar();
+          }}
+        >
+          <input
+            value={nome}
+            onChange={(e) => setNome(e.target.value)}
+            placeholder="Nome do voluntário"
+            aria-label="Nome do voluntário"
+            className="campo flex-1"
+          />
+          <button type="submit" className="botao-secundario" disabled={pendente || !nome.trim()}>
+            Adicionar
+          </button>
+        </form>
+      )}
+    </section>
+  );
+}
+
+function CartaoCulto(props: {
+  culto: Culto;
+  primeiro: boolean;
+  ultimo: boolean;
+  ativos: Voluntario[];
+  nome: Map<string, string>;
+  podeEditar: boolean;
+  podeSortear: boolean;
+  exec: (op: Operacao) => void;
+}) {
+  const { culto: c, exec, podeEditar } = props;
+  const [novaVaga, setNovaVaga] = useState("");
+  const disponiveis = new Set(c.disponiveis);
+
+  return (
+    <article className="cartao flex flex-col gap-4">
+      {/* Cabeçalho do culto */}
+      <div className="flex flex-wrap items-center gap-2">
+        <CampoTexto
+          valor={c.titulo}
+          desativado={!podeEditar}
+          className="campo min-w-40 flex-1 font-bold"
+          aoSalvar={(titulo) => exec({ tipo: "editarCulto", cultoId: c.id, campos: { titulo } })}
+          rotuloAcessivel="Nome do culto"
+        />
+        <CampoTexto
+          valor={c.turno}
+          desativado={!podeEditar}
+          placeholder="Turno (opcional)"
+          className="campo w-40"
+          aoSalvar={(turno) => exec({ tipo: "editarCulto", cultoId: c.id, campos: { turno } })}
+          rotuloAcessivel="Turno"
+        />
+        <select
+          value={c.dia}
+          disabled={!podeEditar}
+          aria-label="Dia da semana"
+          className="campo"
+          onChange={(e) => exec({ tipo: "editarCulto", cultoId: c.id, campos: { dia: +e.target.value } })}
+        >
+          {DIAS.map((d, i) => (
+            <option key={d} value={i}>
+              {d}
+            </option>
+          ))}
+        </select>
+        {podeEditar && (
+          <div className="flex gap-1">
+            <BotaoIcone titulo="Subir" desativado={props.primeiro} aoClicar={() => exec({ tipo: "moverCulto", cultoId: c.id, direcao: -1 })}>
+              ↑
+            </BotaoIcone>
+            <BotaoIcone titulo="Descer" desativado={props.ultimo} aoClicar={() => exec({ tipo: "moverCulto", cultoId: c.id, direcao: 1 })}>
+              ↓
+            </BotaoIcone>
+            <BotaoIcone
+              titulo="Remover culto"
+              aoClicar={() => confirm(`Remover o culto "${c.titulo}"?`) && exec({ tipo: "removerCulto", cultoId: c.id })}
+            >
+              ✕
+            </BotaoIcone>
+          </div>
+        )}
+      </div>
+
+      {/* Disponíveis */}
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-bold">
+            Quem pode servir <span className="font-medium opacity-60">({disponiveis.size})</span>
+          </h3>
+          {podeEditar && props.ativos.length > 0 && (
+            <div className="flex gap-2 text-xs font-semibold">
+              <button className="hover:text-marca" onClick={() => exec({ tipo: "disponivelTodos", cultoId: c.id, marcado: true })}>
+                Marcar todos
+              </button>
+              <button className="hover:text-marca" onClick={() => exec({ tipo: "disponivelTodos", cultoId: c.id, marcado: false })}>
+                Limpar
+              </button>
+            </div>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {props.ativos.length === 0 && <p className="text-sm opacity-60">Cadastre voluntários acima.</p>}
+          {props.ativos.map((v) => {
+            const marcado = disponiveis.has(v.id);
+            return (
+              <button
+                key={v.id}
+                disabled={!podeEditar}
+                aria-pressed={marcado}
+                onClick={() => exec({ tipo: "disponivel", cultoId: c.id, pessoaId: v.id, marcado: !marcado })}
+                className={`rounded-full border px-2.5 py-0.5 text-sm font-semibold transition ${
+                  marcado ? "border-marca bg-marca text-white" : "border-borda opacity-70 hover:opacity-100"
+                }`}
+              >
+                {v.nome}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Vagas */}
+      <div className="flex flex-col gap-2">
+        <h3 className="text-sm font-bold">Vagas</h3>
+        {c.vagas.length === 0 && <p className="text-sm opacity-60">Nenhuma vaga. Adicione a função abaixo (ex.: 🖥️, 📸, 🎥).</p>}
+        {c.vagas.map((v) => (
+          <div key={v.id} className="flex flex-wrap items-center gap-2">
+            <CampoTexto
+              valor={v.rotulo}
+              desativado={!podeEditar}
+              className="campo w-24 text-center"
+              aoSalvar={(rotulo) => exec({ tipo: "editarVaga", cultoId: c.id, vagaId: v.id, rotulo })}
+              rotuloAcessivel="Função da vaga"
+            />
+            <select
+              value={v.pessoaId ?? ""}
+              disabled={!podeEditar}
+              aria-label={`Pessoa na vaga ${v.rotulo}`}
+              className="campo min-w-40 flex-1"
+              onChange={(e) => exec({ tipo: "definirVaga", cultoId: c.id, vagaId: v.id, pessoaId: e.target.value || null })}
+            >
+              <option value="">—</option>
+              {v.pessoaId && !props.ativos.some((a) => a.id === v.pessoaId) && (
+                <option value={v.pessoaId}>{props.nome.get(v.pessoaId) ?? "?"}</option>
+              )}
+              {props.ativos.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.nome}
+                  {disponiveis.has(a.id) ? "" : " (não marcado)"}
+                </option>
+              ))}
+            </select>
+            <BotaoIcone
+              titulo={v.travada ? "Destravar (o sorteio pode mudar)" : "Travar (o sorteio não mexe)"}
+              ativo={v.travada}
+              desativado={!podeEditar}
+              aoClicar={() => exec({ tipo: "travar", cultoId: c.id, vagaId: v.id, travada: !v.travada })}
+            >
+              {v.travada ? "🔒" : "🔓"}
+            </BotaoIcone>
+            {props.podeSortear && (
+              <BotaoIcone titulo="Sortear só esta vaga" aoClicar={() => exec({ tipo: "resortear", cultoId: c.id, vagaId: v.id })}>
+                🎲
+              </BotaoIcone>
+            )}
+            {podeEditar && (
+              <BotaoIcone titulo="Remover vaga" aoClicar={() => exec({ tipo: "removerVaga", cultoId: c.id, vagaId: v.id })}>
+                ✕
+              </BotaoIcone>
+            )}
+          </div>
+        ))}
+        {podeEditar && (
+          <form
+            className="flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (novaVaga.trim()) {
+                exec({ tipo: "addVaga", cultoId: c.id, rotulo: novaVaga });
+                setNovaVaga("");
+              }
+            }}
+          >
+            <input
+              value={novaVaga}
+              onChange={(e) => setNovaVaga(e.target.value)}
+              placeholder="Nova vaga (ex.: 🖥️/🎥)"
+              aria-label="Função da nova vaga"
+              className="campo w-48"
+            />
+            <button type="submit" className="botao-secundario" disabled={!novaVaga.trim()}>
+              + Vaga
+            </button>
+          </form>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function BotaoIcone(props: { titulo: string; aoClicar: () => void; desativado?: boolean; ativo?: boolean; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      title={props.titulo}
+      aria-label={props.titulo}
+      disabled={props.desativado}
+      onClick={props.aoClicar}
+      className={`grid size-9 place-items-center rounded-lg border text-base transition hover:border-marca disabled:opacity-30 ${
+        props.ativo ? "border-marca" : "border-borda"
+      }`}
+    >
+      {props.children}
+    </button>
+  );
+}
+
+function NovoCulto({ aoAdicionar }: { aoAdicionar: (titulo: string, turno: string, dia: number) => void }) {
+  const [titulo, setTitulo] = useState("");
+  const [turno, setTurno] = useState("");
+  const [dia, setDia] = useState(0);
+  return (
+    <form
+      className="cartao flex flex-wrap items-end gap-2 border-dashed"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!titulo.trim()) return;
+        aoAdicionar(titulo, turno, dia);
+        setTitulo("");
+        setTurno("");
+      }}
+    >
+      <label className="rotulo min-w-40 flex-1">
+        Novo culto
+        <input value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ex.: Culto da Família" className="campo" />
+      </label>
+      <label className="rotulo w-40">
+        Turno
+        <input value={turno} onChange={(e) => setTurno(e.target.value)} placeholder="Ex.: 9h" className="campo" />
+      </label>
+      <label className="rotulo">
+        Dia
+        <select value={dia} onChange={(e) => setDia(+e.target.value)} className="campo">
+          {DIAS.map((d, i) => (
+            <option key={d} value={i}>
+              {d}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button type="submit" className="botao" disabled={!titulo.trim()}>
+        + Culto
+      </button>
+    </form>
+  );
+}
+
+function AlguemNaoPode({ escalados, aoConfirmar }: { escalados: Voluntario[]; aoConfirmar: (id: string) => void }) {
+  const [pessoa, setPessoa] = useState("");
+  return (
+    <section className="cartao flex flex-col gap-3">
+      <div>
+        <h2 className="text-lg font-black">Alguém não pode?</h2>
+        <p className="text-sm opacity-70">
+          Escolha quem avisou que não pode. O sistema tira a pessoa dos cultos em que está, sorteia substitutos e registra a troca.
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <select value={pessoa} onChange={(e) => setPessoa(e.target.value)} className="campo min-w-48 flex-1" aria-label="Quem não pode">
+          <option value="">Escolha a pessoa…</option>
+          {escalados.map((v) => (
+            <option key={v.id} value={v.id}>
+              {v.nome}
+            </option>
+          ))}
+        </select>
+        <button
+          className="botao"
+          disabled={!pessoa}
+          onClick={() => {
+            const n = escalados.find((v) => v.id === pessoa)?.nome;
+            if (confirm(`Tirar ${n} desta semana e sortear substitutos?`)) {
+              aoConfirmar(pessoa);
+              setPessoa("");
+            }
+          }}
+        >
+          Trocar
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function TextoWhatsApp({ texto }: { texto: string }) {
+  const [copiado, setCopiado] = useState(false);
+  return (
+    <section className="cartao flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-lg font-black">Texto para o WhatsApp</h2>
+        <button
+          className="botao-secundario"
+          onClick={async () => {
+            await navigator.clipboard.writeText(texto);
+            setCopiado(true);
+            setTimeout(() => setCopiado(false), 2000);
+          }}
+        >
+          {copiado ? "Copiado ✓" : "Copiar"}
+        </button>
+      </div>
+      <pre className="max-h-96 overflow-auto rounded-xl border border-borda bg-fundo p-3 font-sans text-sm whitespace-pre-wrap">{texto}</pre>
+    </section>
+  );
+}

@@ -140,7 +140,9 @@ export function fecharSemana(semana: Semana, pessoas: Pessoa[], hist: Historico)
 /** Texto no formato usado no grupo do WhatsApp. */
 export function textoWhatsApp(semana: Semana, pessoas: Pessoa[]): string {
   const m = mapa(pessoas);
-  let t = `*${semana.titulo}*\n| ${semana.referencia}\n“${semana.versiculo}”\n`;
+  let t = `*${semana.titulo}*\n`;
+  if (semana.referencia.trim()) t += `| ${semana.referencia.trim()}\n`;
+  if (semana.versiculo.trim()) t += `“${semana.versiculo.trim()}”\n`;
   let ultimo: string | null = null;
   for (const cu of semana.cultos) {
     if (cu.titulo !== ultimo) {

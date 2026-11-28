@@ -16,14 +16,28 @@ export function usarArmazem(store: Store | null) {
   substituto = store;
 }
 
+/**
+ * fetch entregue ao SDK do Blobs: sem cache do Next e com a resposta já lida por inteiro.
+ * Motivo: o Next troca o fetch global, e nele o `body.cancel()` que o SDK usa ao receber
+ * 404 (chave inexistente) trava ~30 s e ainda dispara novas tentativas. Com o corpo já em
+ * memória, o cancel é imediato. (Os blobs do portal são JSONs pequenos.)
+ */
+const SEM_CORPO = new Set([101, 204, 205, 304]);
+const fetchBlobs: typeof fetch = async (url, init) => {
+  const r = await fetch(url, { ...init, cache: "no-store" });
+  const corpo = SEM_CORPO.has(r.status) ? null : await r.arrayBuffer();
+  return new Response(corpo, { status: r.status, statusText: r.statusText, headers: r.headers });
+};
+
 export function armazem(): Store {
   if (substituto) return substituto;
+  const base = { name: NOME, consistency: "strong" as const, fetch: fetchBlobs };
   const local = process.env.BLOBS_LOCAL_URL;
-  if (local) return getStore({ name: NOME, apiURL: local, siteID: "local", token: "local", consistency: "strong" });
+  if (local) return getStore({ ...base, apiURL: local, siteID: "local", token: "local" });
   const siteID = process.env.NETLIFY_SITE_ID;
   const token = process.env.NETLIFY_AUTH_TOKEN;
-  if (siteID && token) return getStore({ name: NOME, siteID, token, consistency: "strong" });
-  return getStore({ name: NOME, consistency: "strong" });
+  if (siteID && token) return getStore({ ...base, siteID, token });
+  return getStore(base);
 }
 
 /** Alguém salvou o mesmo registro antes de você. */

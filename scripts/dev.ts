@@ -3,8 +3,10 @@ import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { iniciarBlobsLocal } from "./blobs-local.ts";
 
-const blobs = await iniciarBlobsLocal();
-console.log(`Blobs local em ${blobs.url} (pasta .blobs-local/)`);
+// BLOBS_PASTA permite usar outra pasta (ex.: para testes sem tocar nos dados do dia a dia).
+const pasta = process.env.BLOBS_PASTA ?? ".blobs-local";
+const blobs = await iniciarBlobsLocal({ pasta });
+console.log(`Blobs local em ${blobs.url} (pasta ${pasta}/)`);
 
 const nextBin = createRequire(import.meta.url).resolve("next/dist/bin/next");
 const next = spawn(process.execPath, [nextBin, "dev", ...process.argv.slice(2)], {

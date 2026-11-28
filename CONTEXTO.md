@@ -24,7 +24,9 @@
 1. ~~Criar o projeto Next.js e mover os arquivos para `src/`.~~ Feito.
 2. ~~Camada de dados no Blobs e login.~~ Feito (`src/lib/dados`, `src/lib/auth`, tela `/login`).
 3. ~~Script do primeiro admin.~~ Feito (`npm run criar-admin`).
-4. Telas: login · usuários (admin) · voluntários (com habilidades) · semana (cultos, disponíveis, vagas, sortear, travar, 🎲, troca) · saída para o WhatsApp (texto, imagem com logo).
+4. ~~Semana: cultos, disponíveis (começam vazios), vagas, sortear, travar, 🎲, "alguém não pode?", publicar, fechar, modelos, texto do WhatsApp.~~ Feito (cadastro rápido de voluntários dentro da semana).
+   Falta: tela própria de voluntários (habilidades, editar, desativar) · imagem 1080px com logo · tela de usuários (admin) · lista de trocas na tela.
+   Telas previstas no início: login · usuários (admin) · voluntários (com habilidades) · semana (cultos, disponíveis, vagas, sortear, travar, 🎲, troca) · saída para o WhatsApp (texto, imagem com logo).
 5. Visual: identidade da igreja (branco, vermelho #CC0000/#d10000, preto em negrito, Montserrat), Liquid Glass, claro/escuro. Logos: logo-clara.png e logo-escura.png.
 6. GitHub + Netlify, teste com 2–3 líderes.
 

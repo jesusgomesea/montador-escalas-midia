@@ -47,6 +47,10 @@ test("texto no formato do WhatsApp", () => {
   const t = textoWhatsApp(semana, pessoas);
   assert.match(t, /^\*ESCALA DA SEMANA\*\n\| Salmos 37:5/);
   assert.match(t, /Sábado\n\| 1º turno - 8h30\n🖥️: Bia/);
+  // Sem referência/versículo, não sobram linhas vazias ou aspas soltas.
+  const vazio = textoWhatsApp({ ...semana, referencia: "", versiculo: " " }, pessoas);
+  assert.match(vazio, /^\*ESCALA DA SEMANA\*\n\nQuarta\n/);
+  assert.ok(!vazio.includes("“”"));
 });
 
 test("gerador de usuário", () => {

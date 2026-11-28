@@ -1,7 +1,11 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { exigirUsuario } from "@/lib/auth/servidor.ts";
-import { nomePapel } from "@/lib/auth/permissoes.ts";
+import { nomePapel, pode } from "@/lib/auth/permissoes.ts";
+import { listarModelos, listarSemanas } from "@/lib/dados/escala.ts";
 import { sair } from "./login/actions";
+import { NovaSemana } from "./nova-semana";
+import { SeloStatus } from "./selo-status";
 
 export default function Inicio() {
   return (
@@ -15,6 +19,8 @@ export default function Inicio() {
 
 async function Painel() {
   const u = await exigirUsuario();
+  const [semanas, modelos] = await Promise.all([listarSemanas(), listarModelos()]);
+
   return (
     <>
       <header className="flex items-center justify-between gap-4">
@@ -30,9 +36,23 @@ async function Painel() {
           </button>
         </form>
       </header>
-      <section className="cartao">
-        <p className="font-semibold">A escala chega na próxima etapa.</p>
-        <p className="text-sm opacity-70">Por enquanto, este painel confirma que o login está funcionando.</p>
+
+      {pode(u.papel, "escala", "editar") && <NovaSemana modelos={modelos.map((m) => ({ id: m.id, nome: m.nome }))} />}
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-black">Semanas</h2>
+        {semanas.length === 0 && <p className="text-sm opacity-70">Nenhuma semana ainda. Crie a primeira acima.</p>}
+        {semanas.map((s) => (
+          <Link key={s.id} href={`/semanas/${s.id}`} className="cartao flex items-center justify-between gap-3 transition hover:border-marca">
+            <div className="min-w-0">
+              <p className="truncate font-bold">{s.titulo}</p>
+              <p className="truncate text-sm opacity-70">
+                {s.referencia || "sem referência"} · {s.cultos} culto{s.cultos === 1 ? "" : "s"} · {s.preenchidas}/{s.vagas} vagas
+              </p>
+            </div>
+            <SeloStatus status={s.status} />
+          </Link>
+        ))}
       </section>
     </>
   );

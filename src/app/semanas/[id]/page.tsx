@@ -1,0 +1,40 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { exigirUsuario } from "@/lib/auth/servidor.ts";
+import { pode } from "@/lib/auth/permissoes.ts";
+import { lerSemana, listarVoluntarios } from "@/lib/dados/escala.ts";
+import { Editor, type Permissoes } from "./editor";
+
+export default function PaginaSemana({ params }: PageProps<"/semanas/[id]">) {
+  return (
+    <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-5 p-4">
+      <Link href="/" className="text-sm font-semibold opacity-70 hover:text-marca hover:opacity-100">
+        ← Semanas
+      </Link>
+      <Suspense fallback={<p className="text-sm opacity-60">Carregando semana…</p>}>
+        <Conteudo params={params} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function Conteudo({ params }: { params: PageProps<"/semanas/[id]">["params"] }) {
+  const u = await exigirUsuario();
+  const { id } = await params;
+  const [registro, voluntarios] = await Promise.all([lerSemana(id), listarVoluntarios()]);
+  if (!registro) notFound();
+
+  const perm: Permissoes = {
+    editar: pode(u.papel, "escala", "editar"),
+    sortear: pode(u.papel, "escala", "sortear"),
+    trocar: pode(u.papel, "escala", "trocar"),
+    publicar: pode(u.papel, "escala", "publicar"),
+    fechar: pode(u.papel, "escala", "fechar"),
+    apagar: pode(u.papel, "escala", "apagar"),
+    criarVoluntario: pode(u.papel, "voluntario", "criar"),
+    criarModelo: pode(u.papel, "modelo", "criar"),
+  };
+
+  return <Editor inicial={registro.dados} etagInicial={registro.etag} voluntariosIniciais={voluntarios} perm={perm} />;
+}
