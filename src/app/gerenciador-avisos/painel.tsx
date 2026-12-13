@@ -3,11 +3,11 @@
 // as que têm escala de mídia para a escala da semana.
 import { useMemo, useState, useTransition } from "react";
 import { ddmm, diaDaSemana, ehData, rotuloCurto, rotuloLongo, somarDias } from "@/lib/escala/datas.ts";
-import { lerTextoAvisos, nomeDoDia, ordenar, textoDosAvisos, type Programacao } from "@/lib/escala/avisos-semana.ts";
+import { lerTextoAvisos, nomeDoDia, ordenar, sugestoesParaSemana, textoDosAvisos, type Programacao } from "@/lib/escala/avisos-semana.ts";
 import type { QuadroAvisos } from "@/lib/dados/quadros-avisos.ts";
 import { apagarAvisos, montarEscalaDosAvisos, salvarAvisos } from "./actions";
 
-type SemanaResumo = { id: string; inicio: string; status: string; cultos: number };
+type SemanaResumo = { id: string; inicio: string; status: string; cultos: { titulo: string; dia: number }[] };
 const id = () => Math.random().toString(36).slice(2, 12);
 
 export function PainelAvisos(props: { quadros: QuadroAvisos[]; inicial: QuadroAvisos | null; baseNova: string; semanas: SemanaResumo[] }) {
@@ -46,7 +46,11 @@ export function PainelAvisos(props: { quadros: QuadroAvisos[]; inicial: QuadroAv
       g.itens.push(p);
       grupos.set(inicio, g);
     }
-    return [...grupos.values()];
+    // Quais já estão na escala (mesmo nome no mesmo dia).
+    return [...grupos.values()].map((g) => {
+      const existentes = new Set(g.semana ? sugestoesParaSemana(g.itens, g.semana.inicio, g.semana.cultos).filter((s) => s.jaExiste).map((s) => s.id) : []);
+      return { ...g, existentes, faltam: g.itens.filter((p) => !existentes.has(p.id)).length };
+    });
   }, [itens, props.semanas]);
 
   async function gravar(): Promise<boolean> {
@@ -262,14 +266,18 @@ export function PainelAvisos(props: { quadros: QuadroAvisos[]; inicial: QuadroAv
                 <div className="min-w-0">
                   <p className="font-bold">
                     Semana de {ddmm(g.inicio)} a {ddmm(somarDias(g.inicio, 6))}
-                    {g.semana && <span className="ml-2 text-xs font-semibold text-suave">(escala já criada · {g.semana.cultos} cultos)</span>}
+                    {g.semana && (
+                      <span className="ml-2 text-xs font-semibold text-suave">
+                        (escala já criada{g.faltam ? "" : " · tudo já está nela"})
+                      </span>
+                    )}
                   </p>
                   <p className="text-sm text-suave">
-                    {g.itens.map((p) => `${p.texto} (${rotuloCurto(p.data)}${p.hora ? ` · ${p.hora}` : ""})`).join(" · ")}
+                    {g.itens.map((p) => `${g.existentes.has(p.id) ? "✓ " : ""}${p.texto} (${rotuloCurto(p.data)}${p.hora ? ` · ${p.hora}` : ""})`).join(" · ")}
                   </p>
                 </div>
                 <button
-                  className="botao shrink-0"
+                  className={`${g.semana && (!g.faltam || g.semana.status !== "rascunho") ? "botao-secundario" : "botao"} shrink-0`}
                   disabled={pendente}
                   onClick={() =>
                     iniciar(async () => {
@@ -279,7 +287,7 @@ export function PainelAvisos(props: { quadros: QuadroAvisos[]; inicial: QuadroAv
                     })
                   }
                 >
-                  {g.semana ? (g.semana.status === "rascunho" ? "Adicionar na escala" : "Abrir a escala") : "Criar a escala da semana"}
+                  {!g.semana ? "Criar a escala da semana" : g.faltam && g.semana.status === "rascunho" ? "Adicionar na escala" : "Abrir a escala"}
                 </button>
               </div>
             ))}
