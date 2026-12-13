@@ -7,6 +7,7 @@ import {
   criarFuncao,
   criarVoluntario,
   listarFuncoes,
+  limparTelefone,
   listarVoluntarios,
   removerFuncao,
   type Funcao,
@@ -36,11 +37,17 @@ export async function novoVoluntario(nome: string, habilidades: string[]): Promi
 
 export async function editarVoluntario(
   id: string,
-  m: { nome?: string; habilidades?: string[]; diasHabituais?: number[]; ativo?: boolean },
+  m: { nome?: string; habilidades?: string[]; diasHabituais?: number[]; ativo?: boolean; telefone?: string; tirarIndisponivel?: string[] },
 ): Promise<Resposta> {
   return executar(async () => {
     await exigirPermissao("voluntario", "editar");
-    await atualizarVoluntario(id, m);
+    const { telefone, tirarIndisponivel, ...resto } = m;
+    const atual = tirarIndisponivel ? (await listarVoluntarios()).find((v) => v.id === id) : undefined;
+    await atualizarVoluntario(id, {
+      ...resto,
+      ...(telefone !== undefined ? { telefone: limparTelefone(telefone) } : {}),
+      ...(atual ? { indisponivel: (atual.indisponivel ?? []).filter((x) => !tirarIndisponivel!.includes(x.data)) } : {}),
+    });
   });
 }
 

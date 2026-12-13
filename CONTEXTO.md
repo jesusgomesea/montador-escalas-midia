@@ -53,5 +53,13 @@ Roteiro do voluntário: em Voluntários, cadastre a pessoa → em Usuários, "+ 
 
 - ✅ **Troca automática** (pedido do Eluan): no "Não vou poder", se há alguém marcado no culto que faz a função, troca na hora; senão vira pedido para o líder. Em ambos os casos os líderes recebem aviso no portal (🔔 com contador no topo + "Avisos" no painel, com "Visto"/"Resolver"; somem após 30 dias).
 
+## Evolução 2 (13/12/2026)
+- ✅ **Datas em que não posso servir** (Minha escala): o voluntário marca dias ou períodos, com motivo opcional (só líderes veem). O sorteio, o 🎲, a troca automática, "Marcar todos" e "Marcar pelos dias habituais" pulam a pessoa nessas datas; no editor ela aparece riscada com ⛔ e o cadastro de Voluntários mostra as próximas datas (o líder pode tirar).
+- ✅ **📆 Adicionar à agenda**: `/minha-escala/agenda` baixa um .ics com as próximas escalas (hora lida do turno, lembrete 2 h antes).
+- ✅ **👍 Confirmo que vi**: o voluntário confirma cada vaga publicada; o líder vê 👍 por vaga e "N de M confirmaram". Guardado em `confirmacoes/<semana>/<vaga>` e some sozinho se a vaga trocar de pessoa.
+- ✅ **📲 Lembrete pelo WhatsApp**: telefone opcional no cadastro do voluntário; na escala publicada, 📲 abre o WhatsApp com a mensagem pronta para aquela pessoa.
+- ✅ **Relatório** (`/relatorio`): participação por voluntário em 30/90/180 dias (escalas, funções, disponibilidade, última e próxima), com quem está sem escala.
+- ✅ **App instalável** (manifest + ícones gerados com ImageResponse) e **semanas fechadas recolhidas** no painel.
+
 ## Prompt para colar no Claude Code
 "Leia CONTEXTO.md e o código desta pasta. Crie o projeto do portal (Next.js + Better Auth + Prisma + Tailwind v4) com a escala como primeiro módulo, seguindo as decisões. Antes de cada etapa, me explique o que vai acontecer e me pergunte o que importa. Responda em português."

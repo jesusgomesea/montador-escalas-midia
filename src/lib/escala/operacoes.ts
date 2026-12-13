@@ -12,7 +12,7 @@ import {
   type Troca,
 } from "./sorteio.ts";
 import type { Acao } from "../auth/permissoes.ts";
-import { diaDaSemana, diferencaDias, ehData } from "./datas.ts";
+import { dataNaSemana, ddmm, diaDaSemana, diferencaDias, ehData } from "./datas.ts";
 
 export type StatusSemana = "rascunho" | "publicada" | "fechada";
 
@@ -74,8 +74,25 @@ export type Contexto = {
   novoId: () => string;
   funcoes?: { id: string; emoji: string }[]; // funções cadastradas (para vagas por função)
   habituais?: Record<string, number[]>; // voluntário → dias da semana em que costuma servir (0 = dom)
+  indisponiveis?: Record<string, string[]>; // voluntário → datas (AAAA-MM-DD) em que avisou que não pode
   rand?: () => number;
 };
+
+/** Data do culto: a do evento ou a calculada pelo início da semana (undefined se a semana não tem data). */
+export const dataDoCulto = (s: Pick<Semana, "inicio">, c: Pick<Culto, "data" | "dia">) => c.data ?? dataNaSemana(s.inicio, c.dia);
+
+/** A pessoa avisou que não pode nesta data? */
+export const indisponivelEm = (ctx: Pick<Contexto, "indisponiveis">, pessoaId: string, data: string | undefined) =>
+  !!data && !!ctx.indisponiveis?.[pessoaId]?.includes(data);
+
+/** Tira dos disponíveis de cada culto quem avisou que não pode naquela data (antes de sortear). */
+function respeitarIndisponiveis(s: Semana, ctx: Contexto) {
+  if (!ctx.indisponiveis) return;
+  for (const c of s.cultos) {
+    const data = dataDoCulto(s, c);
+    if (data) c.disponiveis = c.disponiveis.filter((id) => !indisponivelEm(ctx, id, data));
+  }
+}
 
 /** Rótulo e função de uma vaga: pela função cadastrada (preferido) ou por texto livre. */
 function rotuloDaVaga(ctx: Contexto, funcaoId?: string, rotulo?: string): { rotulo: string; funcaoId?: string } {
@@ -162,6 +179,7 @@ export function aplicarOperacao(
   let trocas: Troca[] = [];
   // Depois de publicada, toda mudança de pessoa numa vaga fica registrada como troca.
   const registrar = s.status === "publicada";
+  if (op.tipo === "sortear" || op.tipo === "resortear" || op.tipo === "naoPode" || op.tipo === "liberarVaga") respeitarIndisponiveis(s, ctx);
 
   switch (op.tipo) {
     case "editarSemana": {
@@ -226,14 +244,22 @@ export function aplicarOperacao(
     }
     case "disponivel": {
       const c = culto(s, op.cultoId);
+      const data = dataDoCulto(s, c);
+      if (op.marcado && indisponivelEm(ctx, op.pessoaId, data)) {
+        const nome = ctx.pessoas.find((p) => p.id === op.pessoaId)?.nome;
+        throw new ErroEscala(`${nome ? `${nome} avisou` : "Você avisou"} que não pode servir em ${ddmm(data!)}.`);
+      }
       c.disponiveis = op.marcado
         ? [...new Set([...c.disponiveis, op.pessoaId])]
         : c.disponiveis.filter((id) => id !== op.pessoaId);
       break;
     }
-    case "disponivelTodos":
-      culto(s, op.cultoId).disponiveis = op.marcado ? ctx.pessoas.map((p) => p.id) : [];
+    case "disponivelTodos": {
+      const c = culto(s, op.cultoId);
+      const data = dataDoCulto(s, c);
+      c.disponiveis = op.marcado ? ctx.pessoas.map((p) => p.id).filter((id) => !indisponivelEm(ctx, id, data)) : [];
       break;
+    }
     case "marcarHabituais": {
       // Só soma marcações (não desmarca ninguém) e só usa quem configurou os dias habituais.
       const ativos = new Set(ctx.pessoas.map((p) => p.id));
@@ -241,7 +267,8 @@ export function aplicarOperacao(
       if (!comDias.length) throw new ErroEscala("Nenhum voluntário tem dias habituais configurados (tela Voluntários).");
       for (const c of s.cultos) {
         const diaSemana = c.data ? diaDaSemana(c.data) : c.dia;
-        const marcar = comDias.filter(([, dias]) => dias.includes(diaSemana)).map(([id]) => id);
+        const data = dataDoCulto(s, c);
+        const marcar = comDias.filter(([id, dias]) => dias.includes(diaSemana) && !indisponivelEm(ctx, id, data)).map(([id]) => id);
         c.disponiveis = [...new Set([...c.disponiveis, ...marcar])];
       }
       break;

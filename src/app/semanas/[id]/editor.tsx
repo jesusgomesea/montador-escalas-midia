@@ -31,10 +31,11 @@ type Props = {
   historico: Historico;
   trocasIniciais: RegistroTroca[];
   pedidosIniciais: PedidoTroca[];
+  confirmacoes: Record<string, string>; // vagaId → quem confirmou que viu (só vale se ainda for a pessoa da vaga)
   perm: Permissoes;
 };
 
-export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, historico, trocasIniciais, pedidosIniciais, perm }: Props) {
+export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, historico, trocasIniciais, pedidosIniciais, confirmacoes, perm }: Props) {
   const [semana, setSemana] = useState(inicial);
   const [trocas, setTrocas] = useState(trocasIniciais);
   const [pedidos, setPedidos] = useState(pedidosIniciais);
@@ -56,6 +57,8 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, his
     const ids = new Set(semana.cultos.flatMap((c) => c.vagas.map((v) => v.pessoaId).filter(Boolean) as string[]));
     return voluntarios.filter((v) => ids.has(v.id));
   }, [semana, voluntarios]);
+  const preenchidasPub = semana.status === "publicada" ? semana.cultos.flatMap((c) => c.vagas.filter((v) => v.pessoaId)) : [];
+  const confirmadasPub = preenchidasPub.filter((v) => confirmacoes[v.id] === v.pessoaId).length;
 
   function aplicar(r: Resultado & { pedidos?: PedidoTroca[] }) {
     if (r.ok) {
@@ -150,7 +153,14 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, his
       {/* ───── Cultos ───── */}
       <section className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
         <div className="col-span-full flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-black">{evento ? "Programação" : "Cultos"}</h2>
+          <div>
+            <h2 className="text-lg font-black">{evento ? "Programação" : "Cultos"}</h2>
+            {preenchidasPub.length > 0 && (
+              <p className="text-sm text-suave">
+                👍 <strong className="text-texto">{confirmadasPub} de {preenchidasPub.length}</strong> confirmaram que viram a escala
+              </p>
+            )}
+          </div>
           <div className="flex flex-wrap justify-end gap-2">
           {podeEditar && semana.cultos.length > 0 && ativos.some((v) => v.diasHabituais?.length) && (
             <button
@@ -203,6 +213,10 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, his
                 podeEditar={podeEditar}
                 podeSortear={perm.sortear && !fechada}
                 exec={exec}
+                dataCulto={c.data ?? dataNaSemana(semana.inicio, c.dia)}
+                publicada={semana.status === "publicada"}
+                confirmacoes={confirmacoes}
+                voluntarios={voluntarios}
               />
             </Fragment>
           );
@@ -438,11 +452,28 @@ function CartaoCulto(props: {
   podeEditar: boolean;
   podeSortear: boolean;
   exec: (op: Operacao) => void;
+  dataCulto?: string;
+  publicada: boolean;
+  confirmacoes: Record<string, string>;
+  voluntarios: Voluntario[];
 }) {
   const { culto: c, exec, podeEditar, funcoes } = props;
   const [novaVaga, setNovaVaga] = useState("");
   const comFuncoes = funcoes.length > 0;
   const disponiveis = new Set(c.disponiveis);
+  // Quem avisou (em Minha escala) que não pode na data deste culto → motivo.
+  const naoPode = new Map(
+    props.dataCulto ? props.ativos.flatMap((v) => (v.indisponivel ?? []).filter((x) => x.data === props.dataCulto).map((x) => [v.id, x.motivo] as const)) : [],
+  );
+  const cadastro = new Map(props.voluntarios.map((v) => [v.id, v]));
+  function lembrar(vagaRotulo: string, funcaoId: string | undefined, pessoaId: string) {
+    const p = cadastro.get(pessoaId);
+    if (!p?.telefone) return;
+    const funcao = funcoes.find((f) => f.id === funcaoId)?.nome;
+    const quando = [props.dataCulto ? rotuloLongo(props.dataCulto) : DIAS[c.dia], c.turno].filter(Boolean).join(" · ");
+    const texto = `Oi, ${p.nome.split(" ")[0]}! Lembrete da escala de mídia: você está em ${vagaRotulo}${funcao ? ` ${funcao}` : ""} no ${c.titulo} (${quando}). Confirme no portal: ${location.origin}/minha-escala`;
+    window.open(`https://wa.me/55${p.telefone}?text=${encodeURIComponent(texto)}`, "_blank", "noopener");
+  }
 
   return (
     <article className="cartao flex flex-col gap-4">
@@ -511,6 +542,16 @@ function CartaoCulto(props: {
           {props.ativos.length === 0 && <p className="text-sm opacity-60">Cadastre voluntários acima.</p>}
           {props.ativos.map((v) => {
             const marcado = disponiveis.has(v.id);
+            if (naoPode.has(v.id) && !marcado)
+              return (
+                <span
+                  key={v.id}
+                  title={`Avisou que não pode nesta data${naoPode.get(v.id) ? `: ${naoPode.get(v.id)}` : ""}`}
+                  className="inline-flex min-h-9 items-center rounded-full border border-dashed border-borda px-3 py-1 text-sm font-semibold text-suave line-through decoration-1"
+                >
+                  ⛔ {v.nome}
+                </span>
+              );
             return (
               <button
                 key={v.id}
@@ -574,6 +615,7 @@ function CartaoCulto(props: {
               )}
               {props.ativos.map((a) => {
                 const avisos = [
+                  naoPode.has(a.id) && "⛔ avisou que não pode",
                   !disponiveis.has(a.id) && "não marcado",
                   !faz({ id: a.id, nome: a.nome, habilidades: a.habilidades }, v) && "não faz esta função",
                 ].filter(Boolean);
@@ -593,6 +635,20 @@ function CartaoCulto(props: {
             >
               {v.travada ? "🔒" : "🔓"}
             </BotaoIcone>
+            {props.publicada && v.pessoaId && (
+              <span
+                className={`inline-flex size-10 shrink-0 items-center justify-center rounded-full text-base ${props.confirmacoes[v.id] === v.pessoaId ? "" : "opacity-30 grayscale"}`}
+                title={props.confirmacoes[v.id] === v.pessoaId ? "Confirmou que viu a escala" : "Ainda não confirmou que viu"}
+                aria-label={props.confirmacoes[v.id] === v.pessoaId ? "Confirmou que viu" : "Ainda não confirmou"}
+              >
+                👍
+              </span>
+            )}
+            {props.publicada && v.pessoaId && cadastro.get(v.pessoaId)?.telefone && (
+              <BotaoIcone titulo={`Mandar lembrete para ${props.nome.get(v.pessoaId)} no WhatsApp`} aoClicar={() => lembrar(v.rotulo, v.funcaoId, v.pessoaId!)}>
+                📲
+              </BotaoIcone>
+            )}
             {props.podeSortear && (
               <BotaoIcone titulo="Sortear só esta vaga" aoClicar={() => exec({ tipo: "resortear", cultoId: c.id, vagaId: v.id })}>
                 🎲

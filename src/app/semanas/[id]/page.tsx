@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { exigirUsuario } from "@/lib/auth/servidor.ts";
 import { pode } from "@/lib/auth/permissoes.ts";
-import { lerHistorico, lerSemana, listarFuncoes, listarPedidos, listarTrocas, listarVoluntarios } from "@/lib/dados/escala.ts";
+import { confirmacoesValidas, lerHistorico, lerSemana, listarFuncoes, listarPedidos, listarTrocas, listarVoluntarios } from "@/lib/dados/escala.ts";
 import { Topo } from "../../topo";
 import { Editor, type Permissoes } from "./editor";
 
@@ -30,6 +30,8 @@ async function Conteudo({ params }: { params: PageProps<"/semanas/[id]">["params
     listarPedidos(id),
   ]);
   if (!registro) notFound();
+  const confirmadas = await confirmacoesValidas([registro.dados]);
+  const confirmacoes = Object.fromEntries([...confirmadas.values()].map((c) => [c.vagaId, c.pessoaId]));
 
   const perm: Permissoes = {
     editar: pode(u, "escala", "editar"),
@@ -56,6 +58,7 @@ async function Conteudo({ params }: { params: PageProps<"/semanas/[id]">["params
         historico={historico}
         trocasIniciais={trocas}
         pedidosIniciais={pedidos}
+        confirmacoes={confirmacoes}
         perm={perm}
       />
     </>

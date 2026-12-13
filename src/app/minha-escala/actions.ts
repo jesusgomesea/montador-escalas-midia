@@ -1,10 +1,14 @@
 "use server";
 // Ações do próprio voluntário. Ele só mexe em si mesmo: o id vem da sessão, nunca da tela.
 import { exigirPermissao } from "@/lib/auth/servidor.ts";
-import { Conflito, novoId } from "@/lib/dados/armazem.ts";
+import { Conflito } from "@/lib/dados/armazem.ts";
 import {
-  comoPessoas,
+  contextoEscala,
+  atualizarVoluntario,
+  confirmarVaga,
   criarPedido,
+  desfazerConfirmacao,
+  limparIndisponibilidade,
   lerHistorico,
   lerSemana,
   listarPedidos,
@@ -14,7 +18,7 @@ import {
   salvarSemana,
 } from "@/lib/dados/escala.ts";
 import { criarAviso } from "@/lib/dados/avisos.ts";
-import { dataNaSemana, rotuloCurto } from "@/lib/escala/datas.ts";
+import { dataNaSemana, hoje, rotuloCurto } from "@/lib/escala/datas.ts";
 import { aplicarOperacao, DIAS, trocaAutomatica } from "@/lib/escala/operacoes.ts";
 
 type Resposta = { ok: true } | { ok: false; erro: string };
@@ -38,7 +42,7 @@ export async function marcarDisponivel(semanaId: string, cultoId: string, marcad
       const r = await lerSemana(semanaId);
       if (!r) throw new Error("Escala não encontrada.");
       if (r.dados.status !== "rascunho") throw new Error("Esta escala já foi publicada. Para mudar, peça troca ao líder.");
-      const { semana } = aplicarOperacao(r.dados, { tipo: "disponivel", cultoId, pessoaId: v.id, marcado }, { pessoas: [], hist: {}, novoId });
+      const { semana } = aplicarOperacao(r.dados, { tipo: "disponivel", cultoId, pessoaId: v.id, marcado }, { ...contextoEscala([v], {}), pessoas: [] });
       try {
         await salvarSemana(semana, r.etag);
         return { ok: true };
@@ -65,7 +69,6 @@ export async function pedirTroca(
   try {
     const { u, v } = await meuVoluntario("troca");
     const [voluntarios, hist] = await Promise.all([listarVoluntarios(), lerHistorico()]);
-    const pessoas = comoPessoas(voluntarios.filter((x) => x.ativo));
     const nome = (id: string | null) => voluntarios.find((x) => x.id === id)?.nome ?? "alguém";
 
     for (let tentativa = 0; ; tentativa++) {
@@ -80,7 +83,7 @@ export async function pedirTroca(
       const porque = motivo.trim() ? ` Motivo: “${motivo.trim().slice(0, 300)}”.` : "";
       const pedido = { semanaId, cultoId, vagaId, voluntarioId: v.id, motivo, criadoPor: u.usuario };
 
-      const auto = trocaAutomatica(r.dados, { cultoId, vagaId, pessoaId: v.id }, { pessoas, hist, novoId });
+      const auto = trocaAutomatica(r.dados, { cultoId, vagaId, pessoaId: v.id }, contextoEscala(voluntarios, hist));
       if (!auto) {
         await criarPedido(pedido);
         await criarAviso({
@@ -119,6 +122,34 @@ export async function cancelarPedido(semanaId: string, pedidoId: string): Promis
     const p = (await listarPedidos(semanaId)).find((x) => x.id === pedidoId);
     if (!p || p.voluntarioId !== v.id) throw new Error("Pedido não encontrado.");
     await resolverPedido(semanaId, pedidoId, { status: "cancelado", resolvidoPor: u.usuario });
+    return { ok: true };
+  } catch (e) {
+    return erro(e);
+  }
+}
+
+/** Datas em que o voluntário não pode servir (substitui a lista inteira). O sorteio passa a respeitar. */
+export async function salvarIndisponibilidade(lista: { data: string; motivo: string }[]): Promise<Resposta> {
+  try {
+    const { v } = await meuVoluntario("disponibilidade");
+    await atualizarVoluntario(v.id, { indisponivel: limparIndisponibilidade(lista, hoje()) });
+    return { ok: true };
+  } catch (e) {
+    return erro(e);
+  }
+}
+
+/** "Confirmo que vi": o voluntário avisa os líderes que viu a vaga dele numa escala publicada. */
+export async function confirmarMinhaVaga(semanaId: string, vagaId: string, confirmar: boolean): Promise<Resposta> {
+  try {
+    const u = await exigirPermissao("pessoal", "ver");
+    if (!u.voluntarioId) throw new Error("Sua conta não está ligada a um voluntário. Fale com o Admin.");
+    const r = await lerSemana(semanaId);
+    if (!r || r.dados.status !== "publicada") throw new Error("Esta escala não está publicada.");
+    const naVaga = r.dados.cultos.some((c) => c.vagas.some((x) => x.id === vagaId && x.pessoaId === u.voluntarioId));
+    if (!naVaga) throw new Error("Você não está mais nesta vaga. Atualize a página.");
+    if (confirmar) await confirmarVaga(semanaId, vagaId, u.voluntarioId);
+    else await desfazerConfirmacao(semanaId, vagaId);
     return { ok: true };
   } catch (e) {
     return erro(e);

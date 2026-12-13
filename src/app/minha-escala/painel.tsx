@@ -1,7 +1,8 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { cancelarPedido, marcarDisponivel, pedirTroca } from "./actions";
+import { diasEntre, rotuloLongo } from "@/lib/escala/datas.ts";
+import { cancelarPedido, confirmarMinhaVaga, marcarDisponivel, pedirTroca, salvarIndisponibilidade } from "./actions";
 
 export type ItemVaga = {
   chave: string;
@@ -12,6 +13,7 @@ export type ItemVaga = {
   evento: boolean;
   quando: string;
   hoje: boolean;
+  confirmada: boolean;
   culto: string;
   turno: string;
   rotulo: string;
@@ -27,7 +29,8 @@ export type ItemPedido = {
   motivo: string;
   substituto: string | null;
 };
-export type CultoDisponivel = { id: string; titulo: string; turno: string; quando: string; marcado: boolean };
+export type CultoDisponivel = { id: string; titulo: string; turno: string; quando: string; marcado: boolean; bloqueado?: string };
+export type DataIndisponivel = { data: string; motivo: string };
 type EmMontagem = { id: string; titulo: string; evento: boolean; quando: string; cultos: CultoDisponivel[] };
 
 export function PainelVoluntario({
@@ -36,12 +39,14 @@ export function PainelVoluntario({
   emMontagem,
   podeDisponibilidade,
   podeTroca,
+  indisponivel,
 }: {
   vagas: ItemVaga[];
   pedidos: ItemPedido[];
   emMontagem: EmMontagem[];
   podeDisponibilidade: boolean;
   podeTroca: boolean;
+  indisponivel: DataIndisponivel[];
 }) {
   const router = useRouter();
   const [aviso, setAviso] = useState<{ texto: string; erro?: boolean } | null>(null);
@@ -82,6 +87,11 @@ export function PainelVoluntario({
         <div className="col-span-full">
           <h2 className="text-lg font-black">Quando você serve</h2>
           <p className="text-sm text-suave">Escalas publicadas pelos líderes.</p>
+          {vagas.length > 0 && (
+            <a href="/minha-escala/agenda" download className="botao-secundario mt-2 inline-flex">
+              📆 Adicionar à minha agenda
+            </a>
+          )}
         </div>
         {vagas.length === 0 && (
           <p className="col-span-full cartao text-sm text-suave">Você não está em nenhuma escala publicada agora. Quando os líderes publicarem, aparece aqui.</p>
@@ -107,6 +117,9 @@ export function PainelVoluntario({
               })
             }
             cancelar={(p) => rodar(() => cancelarPedido(p.semanaId, p.id), "Pedido cancelado: você continua na escala.")}
+            confirmar={(sim) =>
+              rodar(() => confirmarMinhaVaga(v.semanaId, v.vagaId, sim), sim ? "Obrigado! Os líderes já veem que você confirmou." : undefined)
+            }
           />
         ))}
       </section>
@@ -156,7 +169,105 @@ export function PainelVoluntario({
           </div>
         </section>
       )}
+
+      {/* ───── Datas em que não pode ───── */}
+      {podeDisponibilidade && (
+        <DatasIndisponiveis
+          lista={indisponivel}
+          pendente={pendente}
+          salvar={(nova, msg, depois) => rodar(() => salvarIndisponibilidade(nova), msg, depois)}
+        />
+      )}
     </div>
+  );
+}
+
+function DatasIndisponiveis({
+  lista,
+  pendente,
+  salvar,
+}: {
+  lista: DataIndisponivel[];
+  pendente: boolean;
+  salvar: (nova: DataIndisponivel[], msg: string, depois?: () => void) => void;
+}) {
+  const [de, setDe] = useState("");
+  const [ate, setAte] = useState("");
+  const [motivo, setMotivo] = useState("");
+  // Agrupa dias seguidos com o mesmo motivo ("28/12 a 30/12 · Férias").
+  const grupos: { de: string; ate: string; motivo: string; datas: string[] }[] = [];
+  for (const x of lista) {
+    const g = grupos.at(-1);
+    if (g && g.motivo === x.motivo && diasEntre(g.ate, x.data).length === 2) {
+      g.ate = x.data;
+      g.datas.push(x.data);
+    } else grupos.push({ de: x.data, ate: x.data, motivo: x.motivo, datas: [x.data] });
+  }
+  return (
+    <section className="flex flex-col gap-3" aria-labelledby="titulo-datas">
+      <div>
+        <h2 id="titulo-datas" className="text-lg font-black">
+          📅 Datas em que não posso servir
+        </h2>
+        <p className="text-sm text-suave">Viagem, férias, plantão no trabalho… Avise com antecedência: o sorteio não escolhe você nessas datas.</p>
+      </div>
+      <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
+        <form
+          className="cartao flex flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!de) return;
+            const fim = ate && ate >= de ? ate : de;
+            const novas = diasEntre(de, fim).map((data) => ({ data, motivo: motivo.trim() }));
+            const juntas = [...lista.filter((x) => !novas.some((n) => n.data === x.data)), ...novas];
+            salvar(juntas, novas.length === 1 ? "Data salva." : `${novas.length} datas salvas.`, () => {
+              setDe("");
+              setAte("");
+              setMotivo("");
+            });
+          }}
+        >
+          <div className="grid grid-cols-2 gap-2">
+            <label className="rotulo">
+              De
+              <input type="date" required value={de} onChange={(e) => setDe(e.target.value)} className="campo" />
+            </label>
+            <label className="rotulo">
+              Até <span className="font-normal text-suave">(opcional)</span>
+              <input type="date" value={ate} min={de || undefined} onChange={(e) => setAte(e.target.value)} className="campo" />
+            </label>
+          </div>
+          <label className="rotulo">
+            Motivo <span className="font-normal text-suave">(opcional, só os líderes veem)</span>
+            <input value={motivo} maxLength={120} onChange={(e) => setMotivo(e.target.value)} className="campo" placeholder="Ex.: viagem em família" />
+          </label>
+          <button type="submit" className="botao self-start" disabled={pendente || !de}>
+            Salvar datas
+          </button>
+        </form>
+        <div className="cartao flex flex-col gap-2">
+          {grupos.length === 0 && <p className="text-sm text-suave">Nenhuma data marcada. Você aparece como disponível para os líderes.</p>}
+          <ul className="flex flex-col gap-2">
+            {grupos.map((g) => (
+              <li key={g.de} className="flex items-center justify-between gap-3 rounded-xl bg-superficie px-3 py-2 text-sm">
+                <span className="min-w-0">
+                  <span className="block font-bold">⛔ {g.de === g.ate ? rotuloLongo(g.de) : `${rotuloLongo(g.de)} a ${rotuloLongo(g.ate)}`}</span>
+                  {g.motivo && <span className="block truncate text-suave">{g.motivo}</span>}
+                </span>
+                <button
+                  type="button"
+                  className="botao-secundario shrink-0"
+                  disabled={pendente}
+                  onClick={() => salvar(lista.filter((x) => !g.datas.includes(x.data)), "Data removida.")}
+                >
+                  Remover
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -167,6 +278,7 @@ function CartaoVaga({
   pendente,
   pedir,
   cancelar,
+  confirmar,
 }: {
   v: ItemVaga;
   pedido?: ItemPedido;
@@ -174,6 +286,7 @@ function CartaoVaga({
   pendente: boolean;
   pedir: (motivo: string, fechar: () => void) => void;
   cancelar: (p: ItemPedido) => void;
+  confirmar: (sim: boolean) => void;
 }) {
   const [aberto, setAberto] = useState(false);
   const [motivo, setMotivo] = useState("");
@@ -209,6 +322,20 @@ function CartaoVaga({
           ))}
         </ul>
       )}
+
+      {!pedido &&
+        (v.confirmada ? (
+          <p className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold">
+            <span>✅ Você confirmou que viu</span>
+            <button type="button" className="text-xs font-semibold text-suave underline-offset-2 hover:underline" disabled={pendente} onClick={() => confirmar(false)}>
+              Desfazer
+            </button>
+          </p>
+        ) : (
+          <button type="button" className="botao self-start" disabled={pendente} onClick={() => confirmar(true)}>
+            👍 Confirmo que vi
+          </button>
+        ))}
 
       {pedido ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-borda p-2.5 text-sm">
@@ -299,6 +426,21 @@ function Disponibilidade({
       <ul className="flex flex-col gap-2">
         {s.cultos.map((c) => {
           const sim = marcados.has(c.id);
+          if (c.bloqueado)
+            return (
+              <li key={c.id} className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-dashed border-borda px-3 py-2 opacity-70">
+                <span className="min-w-0">
+                  <span className="block text-xs font-bold tracking-wide text-suave uppercase">
+                    {c.quando}
+                    {c.turno && ` · ${c.turno}`}
+                  </span>
+                  <span className="block font-bold leading-tight">{c.titulo}</span>
+                </span>
+                <span className="shrink-0 text-right text-xs font-bold" title={c.bloqueado}>
+                  ⛔ Não posso
+                </span>
+              </li>
+            );
           return (
             <li key={c.id}>
               <button

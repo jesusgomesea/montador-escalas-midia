@@ -4,10 +4,11 @@
 //   trocas/<semanaId>/<ts-id>   registro de cada troca
 //   pedidos/<semanaId>/<id>     pedido de troca feito pelo voluntário
 //   modelos/<id>                modelo de semana (cultos + vagas, sem pessoas)
+//   confirmacoes/<semanaId>/<vagaId>  "confirmo que vi" do voluntário escalado na vaga
 //   historico                   peso de cada voluntário no equilíbrio do sorteio
 import { alterar, apagar, chaves, criar, gravar, ler, listar, novoId, salvar, type Registro } from "./armazem.ts";
 import { fecharSemana, type Historico, type Pessoa, type Troca } from "../escala/sorteio.ts";
-import type { SemanaDoc } from "../escala/operacoes.ts";
+import type { Contexto, SemanaDoc } from "../escala/operacoes.ts";
 import { diferencaDias, ehData, somarDias } from "../escala/datas.ts";
 
 // ───────────── Voluntários ─────────────
@@ -17,13 +18,39 @@ export type Voluntario = {
   nome: string;
   habilidades: string[]; // ids das funções que sabe fazer; vazio = faz qualquer função
   diasHabituais?: number[]; // dias da semana em que costuma servir (0 = dom); vazio = não configurado
+  indisponivel?: Indisponibilidade[]; // datas em que avisou que não pode servir
+  telefone?: string; // só dígitos, com DDD (para o lembrete pelo WhatsApp)
   ativo: boolean;
   criadoEm: string;
 };
 
+export type Indisponibilidade = { data: string; motivo: string };
+
+/** Limpa a lista de datas indisponíveis: datas válidas, sem repetir, em ordem, sem as que já passaram há mais de 30 dias. */
+export function limparIndisponibilidade(lista: unknown, dia: string): Indisponibilidade[] {
+  if (!Array.isArray(lista)) throw new Error("Lista de datas inválida");
+  const vistas = new Map<string, Indisponibilidade>();
+  for (const item of lista) {
+    const data = (item as Indisponibilidade)?.data;
+    if (!ehData(data) || data < somarDias(dia, -30)) continue;
+    vistas.set(data, { data, motivo: String((item as Indisponibilidade).motivo ?? "").trim().slice(0, 120) });
+  }
+  if (vistas.size > 200) throw new Error("Datas demais de uma vez (máximo 200)");
+  return [...vistas.values()].sort((a, b) => a.data.localeCompare(b.data));
+}
+
+/** Telefone do WhatsApp: só dígitos; aceita com ou sem o 55 do Brasil. Vazio = sem telefone. */
+export function limparTelefone(bruto: string): string {
+  const d = bruto.replace(/\D/g, "");
+  if (!d) return "";
+  const nacional = d.startsWith("55") && d.length >= 12 ? d.slice(2) : d;
+  if (nacional.length < 10 || nacional.length > 11) throw new Error("Telefone inválido: use DDD + número (ex.: 86 99999-9999)");
+  return nacional;
+}
+
 export async function atualizarVoluntario(
   id: string,
-  m: { nome?: string; habilidades?: string[]; diasHabituais?: number[]; ativo?: boolean },
+  m: { nome?: string; habilidades?: string[]; diasHabituais?: number[]; ativo?: boolean; indisponivel?: Indisponibilidade[]; telefone?: string },
 ): Promise<Voluntario> {
   if (m.diasHabituais && m.diasHabituais.some((d) => !Number.isInteger(d) || d < 0 || d > 6)) throw new Error("Dia da semana inválido");
   const nome = m.nome?.trim().replace(/\s+/g, " ");
@@ -39,6 +66,8 @@ export async function atualizarVoluntario(
     habilidades: m.habilidades ? [...new Set(m.habilidades)] : v.habilidades,
     diasHabituais: m.diasHabituais ? [...new Set(m.diasHabituais)].sort() : v.diasHabituais,
     ativo: m.ativo ?? v.ativo,
+    ...(m.indisponivel ? { indisponivel: m.indisponivel } : {}),
+    ...(m.telefone !== undefined ? { telefone: m.telefone } : {}),
   }));
 }
 
@@ -98,6 +127,18 @@ export async function criarVoluntario(nome: string): Promise<Voluntario> {
 /** Voluntários no formato do sorteio. */
 export const comoPessoas = (vs: Voluntario[]): Pessoa[] =>
   vs.map((v) => ({ id: v.id, nome: v.nome, habilidades: v.habilidades }));
+
+/** Contexto do sorteio a partir do cadastro: quem está ativo, histórico, funções, dias habituais e datas indisponíveis. */
+export function contextoEscala(voluntarios: Voluntario[], hist: Historico, funcoes: { id: string; emoji: string }[] = []): Contexto {
+  return {
+    pessoas: comoPessoas(voluntarios.filter((v) => v.ativo)),
+    hist,
+    funcoes,
+    habituais: Object.fromEntries(voluntarios.map((v) => [v.id, v.diasHabituais ?? []])),
+    indisponiveis: Object.fromEntries(voluntarios.map((v) => [v.id, (v.indisponivel ?? []).map((x) => x.data)])),
+    novoId,
+  };
+}
 
 // ───────────── Histórico ─────────────
 
@@ -236,7 +277,7 @@ export async function salvarSemana(s: SemanaDoc, etag: string): Promise<string> 
 }
 
 export async function apagarSemana(id: string): Promise<void> {
-  for (const k of [...(await chaves(`trocas/${id}/`)), ...(await chaves(`pedidos/${id}/`))]) await apagar(k);
+  for (const k of [...(await chaves(`trocas/${id}/`)), ...(await chaves(`pedidos/${id}/`)), ...(await chaves(`confirmacoes/${id}/`))]) await apagar(k);
   await apagar(chaveSemana(id));
 }
 
@@ -360,4 +401,31 @@ export async function salvarComoModelo(nome: string, s: SemanaDoc): Promise<Mode
   };
   await criar(`modelos/${m.id}`, m);
   return m;
+}
+
+// ───────────── "Confirmo que vi" (o voluntário confirma que viu a escala) ─────────────
+// Guardado fora da semana (uma chave por vaga) para não disputar o ETag com quem monta a escala.
+// Só vale enquanto a mesma pessoa estiver na vaga: se houver troca, a confirmação some sozinha.
+
+export type Confirmacao = { semanaId: string; vagaId: string; pessoaId: string; em: string };
+
+export async function confirmarVaga(semanaId: string, vagaId: string, pessoaId: string): Promise<Confirmacao> {
+  const c: Confirmacao = { semanaId, vagaId, pessoaId, em: new Date().toISOString() };
+  await gravar(`confirmacoes/${semanaId}/${vagaId}`, c);
+  return c;
+}
+
+export async function desfazerConfirmacao(semanaId: string, vagaId: string): Promise<void> {
+  await apagar(`confirmacoes/${semanaId}/${vagaId}`);
+}
+
+/** Confirmações que ainda valem: chave "semanaId:vagaId" → confirmação (a pessoa ainda está na vaga). */
+export async function confirmacoesValidas(semanas: SemanaDoc[]): Promise<Map<string, Confirmacao>> {
+  const listas = await Promise.all(semanas.map((s) => listar<Confirmacao>(`confirmacoes/${s.id}/`)));
+  const mapa = new Map<string, Confirmacao>();
+  semanas.forEach((s, i) => {
+    const naVaga = new Map(s.cultos.flatMap((c) => c.vagas.map((v) => [v.id, v.pessoaId] as const)));
+    for (const c of listas[i]) if (naVaga.get(c.vagaId) === c.pessoaId) mapa.set(`${s.id}:${c.vagaId}`, c);
+  });
+  return mapa;
 }

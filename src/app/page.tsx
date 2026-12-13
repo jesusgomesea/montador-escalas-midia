@@ -40,6 +40,9 @@ async function PainelLogado({ u }: { u: Sessao }) {
   for (const p of pedidos) if (p.status === "pendente") pendentes.set(p.semanaId, (pendentes.get(p.semanaId) ?? 0) + 1);
   const eventos = escalas.filter((s) => s.tipo === "evento");
   const semanas = escalas.filter((s) => s.tipo !== "evento");
+  // Semanas fechadas ficam recolhidas no fim: o painel mostra primeiro o que ainda dá trabalho.
+  const semanasAbertas = semanas.filter((s) => s.status !== "fechada");
+  const semanasFechadas = semanas.filter((s) => s.status === "fechada");
   const dia = hoje();
   // Eventos que ainda não acabaram aparecem primeiro, do mais próximo ao mais distante.
   const proximos = eventos.filter((e) => (e.fim ?? e.inicio ?? "9999") >= dia).sort((a, b) => (a.inicio ?? "").localeCompare(b.inicio ?? ""));
@@ -92,9 +95,23 @@ async function PainelLogado({ u }: { u: Sessao }) {
       <section className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         <h2 className="col-span-full text-lg font-black">Semanas</h2>
         {semanas.length === 0 && <p className="text-sm text-suave">Nenhuma semana ainda. Crie a primeira acima.</p>}
-        {semanas.map((s) => (
+        {semanas.length > 0 && semanasAbertas.length === 0 && <p className="text-sm text-suave">Todas as semanas estão fechadas. Crie a próxima acima.</p>}
+        {semanasAbertas.map((s) => (
           <ItemEscala key={s.id} s={s} pedidos={pendentes.get(s.id) ?? 0} />
         ))}
+        {semanasFechadas.length > 0 && (
+          <details className="group col-span-full">
+            <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-2 text-sm font-bold text-suave hover:text-marca">
+              <span className="transition group-open:rotate-90" aria-hidden="true">▸</span>
+              {semanasFechadas.length} semana{semanasFechadas.length === 1 ? " fechada" : "s fechadas"}
+            </summary>
+            <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {semanasFechadas.map((s) => (
+                <ItemEscala key={s.id} s={s} pedidos={pendentes.get(s.id) ?? 0} />
+              ))}
+            </div>
+          </details>
+        )}
       </section>
 
       {passados.length > 0 && (

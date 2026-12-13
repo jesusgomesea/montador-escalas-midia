@@ -33,6 +33,8 @@ npm run dev              # abre em http://localhost:3000
 | `src/lib/dados/armazem.ts` | Camada sobre o Netlify Blobs, com gravação condicional (ninguém apaga o que o outro salvou) |
 | `src/lib/dados/usuarios.ts` | Contas de acesso (admin, líderes e voluntários) |
 | `src/lib/escala/minha.ts` | O que o voluntário vê de si (próximas vagas, escalas que ainda valem) |
+| `src/lib/escala/agenda.ts` | Arquivo .ics de "Adicionar à agenda" |
+| `src/lib/escala/relatorio.ts` | Contas do relatório de participação (`/relatorio`) |
 | `src/lib/auth/` | Senhas (scrypt), sessão em cookie assinado, limite de tentativas, papéis e permissões |
 | `src/proxy.ts` | Manda quem não tem sessão para `/login` |
 | `scripts/` | `dev`, `criar-admin` e o servidor local do Blobs |

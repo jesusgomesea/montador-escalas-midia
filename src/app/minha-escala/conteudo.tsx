@@ -2,7 +2,7 @@
 // Admin/Líder que também serve (assim todo mundo vê a própria escala do mesmo jeito).
 import { pode } from "@/lib/auth/permissoes.ts";
 import type { Sessao } from "@/lib/auth/servidor.ts";
-import { lerSemana, listarFuncoes, listarPedidos, listarSemanas, listarVoluntarios } from "@/lib/dados/escala.ts";
+import { confirmacoesValidas, lerSemana, listarFuncoes, listarPedidos, listarSemanas, listarVoluntarios } from "@/lib/dados/escala.ts";
 import { dataNaSemana, ddmm, hoje, periodo, rotuloLongo, somarDias } from "@/lib/escala/datas.ts";
 import { aindaValem, minhasVagas } from "@/lib/escala/minha.ts";
 import { DIAS } from "@/lib/escala/operacoes.ts";
@@ -16,6 +16,9 @@ export async function MinhaEscala({ u, eu }: { u: Sessao; eu: string }) {
   const nome = new Map(voluntarios.map((v) => [v.id, v.nome]));
   const nomeFuncao = new Map(funcoes.map((f) => [f.id, f.nome]));
   const meuCadastro = voluntarios.find((v) => v.id === eu);
+  const confirmadas = await confirmacoesValidas(semanas.filter((s) => s.status === "publicada"));
+  const minhasDatas = (meuCadastro?.indisponivel ?? []).filter((x) => x.data >= dia);
+  const motivoNaData = new Map(minhasDatas.map((x) => [x.data, x.motivo || "você avisou que não pode"]));
 
   const vagas: ItemVaga[] = minhasVagas(semanas, eu, dia).map((m) => ({
     chave: `${m.semanaId}:${m.vagaId}`,
@@ -26,6 +29,7 @@ export async function MinhaEscala({ u, eu }: { u: Sessao; eu: string }) {
     evento: m.evento,
     quando: m.data ? rotuloLongo(m.data) : DIAS[m.dia],
     hoje: m.data === dia,
+    confirmada: confirmadas.has(`${m.semanaId}:${m.vagaId}`),
     culto: m.cultoTitulo,
     turno: m.turno,
     rotulo: m.rotulo,
@@ -64,7 +68,7 @@ export async function MinhaEscala({ u, eu }: { u: Sessao; eu: string }) {
         quando: evento && s.inicio ? periodo(s.inicio, s.fim) : s.inicio ? `${ddmm(s.inicio)} a ${ddmm(somarDias(s.inicio, 6))}` : "",
         cultos: s.cultos.map((c): CultoDisponivel => {
           const data = c.data ?? dataNaSemana(s.inicio, c.dia);
-          return { id: c.id, titulo: c.titulo, turno: c.turno, quando: data ? rotuloLongo(data) : DIAS[c.dia], marcado: c.disponiveis.includes(eu) };
+          return { id: c.id, titulo: c.titulo, turno: c.turno, quando: data ? rotuloLongo(data) : DIAS[c.dia], marcado: c.disponiveis.includes(eu), ...(data && motivoNaData.has(data) ? { bloqueado: motivoNaData.get(data) } : {}) };
         }),
       };
     });
@@ -82,6 +86,7 @@ export async function MinhaEscala({ u, eu }: { u: Sessao; eu: string }) {
         emMontagem={emMontagem}
         podeDisponibilidade={pode(u, "pessoal", "disponibilidade") && !!meuCadastro?.ativo}
         podeTroca={pode(u, "pessoal", "troca")}
+        indisponivel={minhasDatas}
       />
     </>
   );

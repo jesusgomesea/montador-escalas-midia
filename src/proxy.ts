@@ -3,9 +3,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 export function proxy(req: NextRequest) {
-  // Públicas: página inicial (landing / painel), login, primeiro acesso e a escala publicada.
+  // Públicas: página inicial (landing / painel), login, primeiro acesso, a escala publicada e o manifesto do app.
   const p = req.nextUrl.pathname;
   if (p === "/" || p === "/login" || p === "/primeiro-acesso" || p === "/escala") return NextResponse.next();
+  // App instalável: o celular busca o manifesto e os ícones antes de alguém entrar.
+  if (p === "/manifest.webmanifest" || p.startsWith("/icones/") || p === "/apple-icon") return NextResponse.next();
   if (!req.cookies.has("sessao")) return NextResponse.redirect(new URL("/login", req.nextUrl));
   return NextResponse.next();
 }

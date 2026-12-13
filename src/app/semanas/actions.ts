@@ -2,10 +2,11 @@
 // Ações da escala. Cada uma confere sessão e permissão no servidor (não confia na tela).
 import { redirect } from "next/navigation";
 import { exigirPermissao } from "@/lib/auth/servidor.ts";
-import { Conflito, novoId } from "@/lib/dados/armazem.ts";
+import { Conflito } from "@/lib/dados/armazem.ts";
 import {
   apagarSemana,
   comoPessoas,
+  contextoEscala,
   criarSemana,
   criarVoluntario,
   duplicarSemana,
@@ -51,13 +52,7 @@ export async function operar(id: string, etag: string, op: Operacao): Promise<Re
     const u = await exigirPermissao("escala", permissaoDe[op.tipo]);
     const r = await carregar(id, etag);
     const [voluntarios, hist, funcoes] = await Promise.all([listarVoluntarios(), lerHistorico(), listarFuncoes()]);
-    const { semana, trocas } = aplicarOperacao(r.dados, op, {
-      pessoas: comoPessoas(voluntarios.filter((v) => v.ativo)),
-      hist,
-      funcoes,
-      habituais: Object.fromEntries(voluntarios.map((v) => [v.id, v.diasHabituais ?? []])),
-      novoId,
-    });
+    const { semana, trocas } = aplicarOperacao(r.dados, op, contextoEscala(voluntarios, hist, funcoes));
     const novoEtag = await salvarSemana(semana, r.etag);
     if (!trocas.length) return { ok: true, semana, etag: novoEtag };
     await registrarTrocas(id, trocas, u.usuario);
@@ -94,7 +89,7 @@ export async function atenderPedido(id: string, etag: string, pedidoId: string, 
     const { semana, trocas } = aplicarOperacao(
       r.dados,
       { tipo: "liberarVaga", cultoId: pedido.cultoId, vagaId: pedido.vagaId, pessoaId: pedido.voluntarioId },
-      { pessoas: comoPessoas(voluntarios.filter((v) => v.ativo)), hist, novoId },
+      contextoEscala(voluntarios, hist),
     );
     const novoEtag = await salvarSemana(semana, r.etag);
     await registrarTrocas(id, trocas, u.usuario);

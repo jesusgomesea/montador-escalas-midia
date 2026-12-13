@@ -1,7 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import type { Funcao, Voluntario } from "@/lib/dados/escala.ts";
-import { DIAS_CURTOS } from "@/lib/escala/datas.ts";
+import { DIAS_CURTOS, hoje, rotuloCurto } from "@/lib/escala/datas.ts";
 import { apagarFuncao, editarFuncao, editarVoluntario, novaFuncao, novoVoluntario, type Dados } from "./actions";
 
 type Perm = { criarVoluntario: boolean; editarVoluntario: boolean; gerenciarFuncoes: boolean };
@@ -234,6 +234,7 @@ function NovoVoluntario({ funcoes, pendente, exec }: { funcoes: Funcao[]; penden
 
 function LinhaVoluntario({ v, funcoes, podeEditar, pendente, exec }: { v: Voluntario; funcoes: Funcao[]; podeEditar: boolean; pendente: boolean; exec: Exec }) {
   const validas = v.habilidades.filter((h) => funcoes.some((f) => f.id === h));
+  const proximasFaltas = (v.indisponivel ?? []).filter((x) => x.data >= hoje());
   return (
     <article className={`cartao flex flex-col gap-3 !py-4 ${v.ativo ? "" : "opacity-60"}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -279,6 +280,46 @@ function LinhaVoluntario({ v, funcoes, podeEditar, pendente, exec }: { v: Volunt
             desativado={!podeEditar || pendente}
             aoTrocar={(ids) => exec(() => editarVoluntario(v.id, { habilidades: ids }))}
           />
+        </div>
+      )}
+      <label className="flex flex-col gap-1.5 text-xs font-semibold text-suave">
+        📲 WhatsApp (opcional — para mandar lembrete individual pela escala)
+        <input
+          key={v.telefone ?? ""}
+          type="tel"
+          inputMode="tel"
+          defaultValue={v.telefone ? `(${v.telefone.slice(0, 2)}) ${v.telefone.slice(2, -4)}-${v.telefone.slice(-4)}` : ""}
+          disabled={!podeEditar || pendente}
+          placeholder="(86) 99999-9999"
+          className="campo max-w-56 text-sm font-normal text-texto"
+          onBlur={(e) => {
+            const tel = e.target.value.replace(/\D/g, "");
+            if (tel !== (v.telefone ?? "")) exec(() => editarVoluntario(v.id, { telefone: e.target.value }));
+          }}
+        />
+      </label>
+      {proximasFaltas.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-xs font-semibold text-suave">Avisou que não pode:</span>
+          <ul className="flex flex-wrap gap-1.5">
+            {proximasFaltas.map((x) => (
+              <li key={x.data} className="inline-flex items-center gap-1 rounded-full border border-borda bg-superficie py-0.5 pr-1 pl-2.5 text-xs font-bold" title={x.motivo || undefined}>
+                ⛔ {rotuloCurto(x.data)}
+                {x.motivo && <span className="max-w-40 truncate font-normal text-suave">· {x.motivo}</span>}
+                {podeEditar && (
+                  <button
+                    type="button"
+                    className="rounded-full px-1.5 text-suave hover:text-marca"
+                    aria-label={`Tirar ${rotuloCurto(x.data)} das datas em que ${v.nome} não pode`}
+                    disabled={pendente}
+                    onClick={() => exec(() => editarVoluntario(v.id, { tirarIndisponivel: [x.data] }))}
+                  >
+                    ✕
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
       <div className="flex flex-col gap-1.5">

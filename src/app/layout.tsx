@@ -9,6 +9,8 @@ const montserrat = Montserrat({ variable: "--font-montserrat", subsets: ["latin"
 export const metadata: Metadata = {
   title: "Mídia IBN Teresina",
   description: "Portal do Ministério de Mídia — escala de voluntários",
+  applicationName: "Mídia IBN",
+  appleWebApp: { capable: true, title: "Mídia IBN", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
