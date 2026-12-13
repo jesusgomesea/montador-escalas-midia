@@ -73,3 +73,12 @@ test("vagas do culto novo vêm do culto parecido mais recente", () => {
   assert.deepEqual(vagasParecidas("Quarta Profética", 3, anteriores), [{ rotulo: "🖥️", funcaoId: "f1" }]);
   assert.deepEqual(vagasParecidas("Intercessão", 5, anteriores), []);
 });
+
+test("semana dos avisos: de segunda a domingo", async () => {
+  const { proximaSegunda, segundaDaSemana } = await import("./avisos-semana.ts");
+  assert.equal(proximaSegunda("2026-12-13"), "2026-12-14"); // domingo → amanhã
+  assert.equal(proximaSegunda("2026-12-14"), "2026-12-21"); // segunda → a próxima
+  assert.equal(proximaSegunda("2026-12-16"), "2026-12-21");
+  assert.equal(segundaDaSemana("2026-12-20"), "2026-12-14");
+  assert.equal(segundaDaSemana("2026-12-14"), "2026-12-14");
+});

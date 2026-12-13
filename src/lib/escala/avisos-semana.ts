@@ -138,3 +138,13 @@ export function limparProgramacoes(lista: unknown, novoId: () => string): Progra
       .slice(0, 40),
   );
 }
+
+/** Segunda-feira seguinte a `data` (os avisos dados no domingo valem de segunda a domingo). */
+export function proximaSegunda(data: string): string {
+  let d = somarDias(data, 1);
+  while (diaDaSemana(d) !== 1) d = somarDias(d, 1);
+  return d;
+}
+
+/** Segunda-feira da semana de `data` (ela mesma, se já for segunda). */
+export const segundaDaSemana = (data: string) => somarDias(data, -((diaDaSemana(data) + 6) % 7));
