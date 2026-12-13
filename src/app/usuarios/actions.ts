@@ -20,6 +20,13 @@ type Resposta = { ok: true; usuarios: UsuarioPublico[]; aviso?: string } | { ok:
 const papelValido = (p: unknown): p is Papel => typeof p === "string" && (PAPEIS as readonly string[]).includes(p);
 const lista = async () => (await listarUsuarios()).map(publico);
 
+/** A tela Permissões é só do Admin, mesmo que ele libere Contas para o Líder. */
+async function exigirAdmin() {
+  const u = await exigirPermissao("usuario", "editar");
+  if (u.papel !== "admin") throw new Error("Só o Admin ajusta as permissões dos papéis.");
+  return u;
+}
+
 /** Confere o voluntário escolhido: existe e não está ligado a outra conta. */
 async function validarLigacao(voluntarioId: string | undefined | null, papel: Papel, contas: Usuario[], dono?: string) {
   if (!voluntarioId) {
@@ -43,8 +50,9 @@ export async function sugerir(nome: string): Promise<string> {
 
 export async function criarConta(dados: { nome: string; usuario: string; papel: string; senha: string; voluntarioId?: string }): Promise<Resposta> {
   try {
-    await exigirPermissao("usuario", "criar");
+    const eu = await exigirPermissao("usuario", "criar");
     if (!papelValido(dados.papel)) throw new Error("Papel inválido.");
+    if (dados.papel === "admin" && eu.papel !== "admin") throw new Error("Só um Admin pode criar outra conta de Admin.");
     await validarLigacao(dados.voluntarioId, dados.papel, await listarUsuarios());
     const u = await criarUsuario({
       nome: dados.nome,
@@ -64,7 +72,7 @@ export async function alterarConta(alvo: string, mudanca: MudancaConta & { volun
     const eu = await exigirPermissao("usuario", mudanca.ativo !== undefined ? "bloquear" : "editar");
     if (mudanca.papel !== undefined && !papelValido(mudanca.papel)) throw new Error("Papel inválido.");
     const contas = await listarUsuarios();
-    const recusa = motivoRecusa(contas, eu.usuario, alvo, mudanca);
+    const recusa = motivoRecusa(contas, eu.usuario, alvo, mudanca, eu.papel === "admin");
     if (recusa) throw new Error(recusa);
 
     const conta = contas.find((c) => c.usuario === alvo);
@@ -100,7 +108,7 @@ export async function alterarConta(alvo: string, mudanca: MudancaConta & { volun
 
 export async function salvarPermissoes(config: ConfigPermissoes): Promise<{ ok: true; config: ConfigPermissoes } | { ok: false; erro: string }> {
   try {
-    const u = await exigirPermissao("usuario", "editar"); // só o Admin (Contas nunca sai do Admin)
+    const u = await exigirAdmin();
     return { ok: true, config: await salvarConfigPermissoes(config, u.usuario) };
   } catch (e) {
     return { ok: false, erro: (e as Error).message };
@@ -109,7 +117,7 @@ export async function salvarPermissoes(config: ConfigPermissoes): Promise<{ ok: 
 
 export async function restaurarPermissoes(): Promise<{ ok: true } | { ok: false; erro: string }> {
   try {
-    await exigirPermissao("usuario", "editar");
+    await exigirAdmin();
     await restaurarPermissoesPadrao();
     return { ok: true };
   } catch (e) {

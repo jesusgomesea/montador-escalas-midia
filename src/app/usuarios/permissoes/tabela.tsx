@@ -56,6 +56,11 @@ export function TabelaPermissoes({ inicial, ajustado }: { inicial: ConfigPermiss
             <section key={r} className="cartao flex flex-col gap-2">
               <h2 className="text-lg font-black">{nomeRecurso[r]}</h2>
               {soAdmin && <p className="text-sm text-suave">Só o Admin. Assim ninguém consegue se promover a Admin.</p>}
+              {r === "usuario" && (
+                <p className="text-sm text-suave">
+                  Quem não é Admin nunca cria nem mexe em contas de Admin, nem muda o próprio papel. Esta tela de permissões continua só do Admin.
+                </p>
+              )}
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-xs tracking-wide text-suave uppercase">

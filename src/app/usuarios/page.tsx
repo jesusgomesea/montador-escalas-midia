@@ -28,7 +28,7 @@ async function Conteudo() {
         <Topo usuario={u} />
         <section className="cartao">
           <h1 className="text-xl font-black">Sem acesso</h1>
-          <p className="text-sm text-suave">Só o Admin gerencia as contas do portal.</p>
+          <p className="text-sm text-suave">Você não tem permissão para gerenciar as contas do portal.</p>
           <Link href="/" className="botao-secundario mt-3">
             Voltar
           </Link>
@@ -45,11 +45,13 @@ async function Conteudo() {
           <h1 className="text-3xl font-black tracking-tight">Usuários</h1>
           <p className="text-sm text-suave">Contas de acesso ao portal. Voluntários com conta veem a própria escala, marcam quando podem servir e pedem troca.</p>
         </div>
-        <Link href="/usuarios/permissoes" className="botao-secundario">
-          🔐 Permissões dos papéis
-        </Link>
+        {u.papel === "admin" && (
+          <Link href="/usuarios/permissoes" className="botao-secundario">
+            🔐 Permissões dos papéis
+          </Link>
+        )}
       </div>
-      <Gerenciar inicial={usuarios.map(publico)} eu={u.usuario} voluntarios={voluntarios.map((v) => ({ id: v.id, nome: v.nome, ativo: v.ativo }))} />
+      <Gerenciar inicial={usuarios.map(publico)} eu={u.usuario} souAdmin={u.papel === "admin"} voluntarios={voluntarios.map((v) => ({ id: v.id, nome: v.nome, ativo: v.ativo }))} />
     </>
   );
 }

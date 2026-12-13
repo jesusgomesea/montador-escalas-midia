@@ -27,8 +27,12 @@ export const resumoPapel: Record<Papel, string> = {
 /** Papéis que o Admin pode ajustar. */
 export const PAPEIS_EDITAVEIS = ["lider", "voluntario"] as const satisfies readonly Papel[];
 export type PapelEditavel = (typeof PAPEIS_EDITAVEIS)[number];
-/** Recursos que nunca saem do Admin (senão alguém poderia criar outro Admin para si). */
-export const SO_ADMIN: readonly Recurso[] = ["usuario"];
+/**
+ * Recursos que nunca saem do Admin. Hoje nenhum: o Admin pode liberar Contas para o Líder, e as
+ * regras de src/lib/auth/contas.ts impedem que quem não é Admin crie, promova ou mexa em Admin.
+ * A tela Permissões continua só do Admin (senão alguém daria tudo para si).
+ */
+export const SO_ADMIN: readonly Recurso[] = [];
 
 export const padrao: Record<Papel, Permissoes> = {
   admin: acoes,

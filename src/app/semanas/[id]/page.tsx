@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import { exigirUsuario } from "@/lib/auth/servidor.ts";
 import { pode } from "@/lib/auth/permissoes.ts";
 import { confirmacoesValidas, lerHistorico, lerSemana, listarFuncoes, listarPedidos, listarTrocas, listarVoluntarios } from "@/lib/dados/escala.ts";
+import { programacoesEntre } from "@/lib/dados/quadros-avisos.ts";
+import { somarDias } from "@/lib/escala/datas.ts";
 import { Topo } from "../../topo";
 import { Editor, type Permissoes } from "./editor";
 
@@ -30,6 +32,8 @@ async function Conteudo({ params }: { params: PageProps<"/semanas/[id]">["params
     listarPedidos(id),
   ]);
   if (!registro) notFound();
+  const s = registro.dados;
+  const programacoes = s.tipo !== "evento" && s.inicio ? await programacoesEntre(s.inicio, somarDias(s.inicio, 6)) : [];
   const confirmadas = await confirmacoesValidas([registro.dados]);
   const confirmacoes = Object.fromEntries([...confirmadas.values()].map((c) => [c.vagaId, c.pessoaId]));
 
@@ -59,6 +63,7 @@ async function Conteudo({ params }: { params: PageProps<"/semanas/[id]">["params
         trocasIniciais={trocas}
         pedidosIniciais={pedidos}
         confirmacoes={confirmacoes}
+        programacoes={programacoes}
         perm={perm}
       />
     </>

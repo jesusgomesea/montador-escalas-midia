@@ -7,7 +7,7 @@ import { alterarConta, criarConta, sugerir } from "./actions";
 type Aviso = { texto: string; erro?: boolean } | null;
 export type VoluntarioResumo = { id: string; nome: string; ativo: boolean };
 
-export function Gerenciar({ inicial, eu, voluntarios }: { inicial: UsuarioPublico[]; eu: string; voluntarios: VoluntarioResumo[] }) {
+export function Gerenciar({ inicial, eu, souAdmin, voluntarios }: { inicial: UsuarioPublico[]; eu: string; souAdmin: boolean; voluntarios: VoluntarioResumo[] }) {
   const [usuarios, setUsuarios] = useState(inicial);
   const [aviso, setAviso] = useState<Aviso>(null);
   const [pendente, iniciar] = useTransition();
@@ -45,7 +45,7 @@ export function Gerenciar({ inicial, eu, voluntarios }: { inicial: UsuarioPublic
         </div>
       )}
 
-      <NovaConta pendente={pendente} livres={livres} aoCriar={(dados, limpar) => executar(() => criarConta(dados), limpar)} />
+      <NovaConta pendente={pendente} papeis={souAdmin ? PAPEIS : PAPEIS.filter((p) => p !== "admin")} livres={livres} aoCriar={(dados, limpar) => executar(() => criarConta(dados), limpar)} />
 
       <section className="flex flex-col gap-3">
         <div className="flex items-baseline justify-between">
@@ -60,6 +60,7 @@ export function Gerenciar({ inicial, eu, voluntarios }: { inicial: UsuarioPublic
             key={u.usuario}
             conta={u}
             souEu={u.usuario === eu}
+            souAdmin={souAdmin}
             pendente={pendente}
             livres={livres}
             nomeVoluntario={u.voluntarioId ? nomeVoluntario.get(u.voluntarioId) : undefined}
@@ -74,10 +75,12 @@ export function Gerenciar({ inicial, eu, voluntarios }: { inicial: UsuarioPublic
 
 function NovaConta({
   pendente,
+  papeis,
   livres,
   aoCriar,
 }: {
   pendente: boolean;
+  papeis: readonly Papel[];
   livres: VoluntarioResumo[];
   aoCriar: (d: { nome: string; usuario: string; papel: Papel; senha: string; voluntarioId?: string }, limpar: () => void) => void;
 }) {
@@ -130,7 +133,7 @@ function NovaConta({
         <label className="rotulo">
           Papel
           <select value={papel} onChange={(e) => setPapel(e.target.value as Papel)} className="campo">
-            {PAPEIS.map((p) => (
+            {papeis.map((p) => (
               <option key={p} value={p}>
                 {nomePapel[p]}
               </option>
@@ -201,6 +204,7 @@ function NovaConta({
 function LinhaConta({
   conta,
   souEu,
+  souAdmin,
   pendente,
   livres,
   nomeVoluntario,
@@ -208,6 +212,7 @@ function LinhaConta({
 }: {
   conta: UsuarioPublico;
   souEu: boolean;
+  souAdmin: boolean;
   pendente: boolean;
   livres: VoluntarioResumo[];
   nomeVoluntario?: string;
@@ -215,6 +220,9 @@ function LinhaConta({
 }) {
   const [trocandoSenha, setTrocandoSenha] = useState(false);
   const [senha, setSenha] = useState("");
+  // Quem gerencia contas sem ser Admin não mexe em Admin nem no próprio papel.
+  const travada = !souAdmin && conta.papel === "admin";
+  const papelTravado = travada || (!souAdmin && souEu);
 
   return (
     <article className={`cartao flex flex-col gap-3 ${conta.ativo ? "" : "opacity-70"}`}>
@@ -232,7 +240,7 @@ function LinhaConta({
           <span className="text-suave">Voluntário:</span>
           <select
             value={conta.voluntarioId ?? ""}
-            disabled={pendente}
+            disabled={pendente || travada}
             aria-label={`Voluntário ligado a ${conta.nome}`}
             className="campo !min-h-9 min-w-0 flex-1 !py-1 text-sm"
             onChange={(e) => alterar({ voluntarioId: e.target.value || null })}
@@ -249,7 +257,7 @@ function LinhaConta({
         <div className="flex flex-wrap items-center gap-2">
           <select
             value={conta.papel}
-            disabled={pendente}
+            disabled={pendente || papelTravado}
             aria-label={`Papel de ${conta.nome}`}
             className="campo !min-h-9 !py-1 text-sm"
             onChange={(e) => {
@@ -258,16 +266,16 @@ function LinhaConta({
               else e.target.value = conta.papel;
             }}
           >
-            {PAPEIS.map((p) => (
+            {PAPEIS.filter((p) => souAdmin || p !== "admin" || conta.papel === "admin").map((p) => (
               <option key={p} value={p}>
                 {nomePapel[p]}
               </option>
             ))}
           </select>
-          <button className="botao-secundario" disabled={pendente} onClick={() => setTrocandoSenha((v) => !v)}>
+          <button className="botao-secundario" disabled={pendente || travada} onClick={() => setTrocandoSenha((v) => !v)}>
             Trocar senha
           </button>
-          {!souEu && (
+          {!souEu && !travada && (
             <button
               className="botao-secundario"
               disabled={pendente}

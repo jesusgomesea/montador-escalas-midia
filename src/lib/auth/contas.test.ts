@@ -28,3 +28,17 @@ test("mudanças em líderes e promoções são livres", () => {
   assert.equal(motivoRecusa(contas, "ana.admin", "bia.admin", { ativo: true }), null);
   assert.equal(motivoRecusa(contas, "ana.admin", "ninguem", { ativo: true }), "Conta não encontrada.");
 });
+
+test("quem gerencia contas sem ser Admin nunca chega a Admin", () => {
+  const contas = [
+    { usuario: "adm", papel: "admin" as const, ativo: true },
+    { usuario: "lider", papel: "lider" as const, ativo: true },
+    { usuario: "vol", papel: "voluntario" as const, ativo: true },
+  ];
+  assert.match(motivoRecusa(contas, "lider", "adm", { senha: "12345678" }, false)!, /contas de Admin/);
+  assert.match(motivoRecusa(contas, "lider", "vol", { papel: "admin" }, false)!, /papel de Admin/);
+  assert.match(motivoRecusa(contas, "lider", "lider", { papel: "voluntario" }, false)!, /próprio papel/);
+  assert.equal(motivoRecusa(contas, "lider", "vol", { papel: "lider" }, false), null);
+  assert.equal(motivoRecusa(contas, "lider", "vol", { ativo: false }, false), null);
+  assert.equal(motivoRecusa(contas, "adm", "vol", { papel: "admin" }), null);
+});

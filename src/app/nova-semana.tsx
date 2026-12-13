@@ -1,12 +1,13 @@
 "use client";
 // Criar uma escala: semana normal (com data de início) ou evento (conferência, acampamento...).
 import { useActionState, useState } from "react";
-import { proximoDomingo, somarDias } from "@/lib/escala/datas.ts";
+import { proximoDomingo, rotuloCurto, somarDias } from "@/lib/escala/datas.ts";
+import { sugestoesParaSemana, type Programacao } from "@/lib/escala/avisos-semana.ts";
 import { novaSemana } from "./semanas/actions";
 
 type Tipo = "semana" | "evento";
 
-export function NovaSemana({ modelos }: { modelos: { id: string; nome: string }[] }) {
+export function NovaSemana({ modelos, programacoes = [] }: { modelos: { id: string; nome: string }[]; programacoes?: Programacao[] }) {
   const [aberto, setAberto] = useState<Tipo | null>(null);
   const [estado, acao, enviando] = useActionState(novaSemana, undefined);
   const [inicio, setInicio] = useState(() => proximoDomingo());
@@ -25,6 +26,7 @@ export function NovaSemana({ modelos }: { modelos: { id: string; nome: string }[
     );
 
   const evento = aberto === "evento";
+  const doAviso = evento ? [] : sugestoesParaSemana(programacoes, inicio, []);
   return (
     <form action={acao} className="cartao flex flex-col gap-3">
       <input type="hidden" name="tipo" value={aberto} />
@@ -102,6 +104,15 @@ export function NovaSemana({ modelos }: { modelos: { id: string; nome: string }[
               </option>
             ))}
           </select>
+        </label>
+      )}
+      {doAviso.length > 0 && (
+        <label className="flex items-start gap-2 rounded-xl border border-borda p-3 text-sm">
+          <input type="checkbox" name="usarAvisos" defaultChecked className="mt-0.5 size-4 accent-marca" />
+          <span>
+            <strong>📣 Já criar os cultos a partir dos avisos</strong>
+            <span className="block text-suave">{doAviso.map((s) => `${s.titulo} (${rotuloCurto(s.data)}${s.turno ? ` · ${s.turno}` : ""})`).join(" · ")}</span>
+          </span>
         </label>
       )}
       {estado?.erro && <p className="text-sm font-semibold text-marca">{estado.erro}</p>}

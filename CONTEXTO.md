@@ -60,6 +60,8 @@ Roteiro do voluntário: em Voluntários, cadastre a pessoa → em Usuários, "+ 
 - ✅ **📲 Lembrete pelo WhatsApp**: telefone opcional no cadastro do voluntário; na escala publicada, 📲 abre o WhatsApp com a mensagem pronta para aquela pessoa.
 - ✅ **Relatório** (`/relatorio`): participação por voluntário em 30/90/180 dias (escalas, funções, disponibilidade, última e próxima), com quem está sem escala.
 - ✅ **App instalável** (manifest + ícones gerados com ImageResponse) e **semanas fechadas recolhidas** no painel.
+- ✅ **Gerenciador de avisos** (`/gerenciador-avisos`, Líder e Admin): as programações da semana seguinte, anunciadas no último culto. Cola-se o texto do WhatsApp ("- QUARTA: Quarta Profética"), cada linha vira uma data; 🎬 marca o que tem escala de mídia. Gera o texto para o grupo e vira sugestão de cultos: "Criar a escala da semana", "📣 Programações dos avisos" no editor e "Já criar os cultos a partir dos avisos" na Nova semana — com as vagas do culto parecido mais recente. Guardado em `quadros-avisos/<id>`. Atalho no editor: "📣 Avisos da próxima semana".
+- ✅ **Contas liberáveis para o Líder** na tela Permissões. Quem não é Admin nunca cria nem mexe em Admin, nem muda o próprio papel; a tela Permissões continua só do Admin.
 
 ## Prompt para colar no Claude Code
 "Leia CONTEXTO.md e o código desta pasta. Crie o projeto do portal (Next.js + Better Auth + Prisma + Tailwind v4) com a escala como primeiro módulo, seguindo as decisões. Antes de cada etapa, me explique o que vai acontecer e me pergunte o que importa. Responda em português."

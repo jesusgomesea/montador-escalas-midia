@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { exigirUsuario } from "@/lib/auth/servidor.ts";
-import { PAPEIS_EDITAVEIS, permissoesDe, pode, type ConfigPermissoes } from "@/lib/auth/permissoes.ts";
+import { PAPEIS_EDITAVEIS, permissoesDe, type ConfigPermissoes } from "@/lib/auth/permissoes.ts";
 import { lerConfigPermissoes } from "@/lib/dados/permissoes.ts";
 import { Topo } from "../../topo";
 import { TabelaPermissoes } from "./tabela";
@@ -21,7 +21,7 @@ export default function PaginaPermissoes() {
 
 async function Conteudo() {
   const u = await exigirUsuario();
-  if (!pode(u, "usuario", "editar"))
+  if (u.papel !== "admin")
     return (
       <>
         <Topo usuario={u} />

@@ -11,15 +11,16 @@ test("padrão: voluntário só vê a própria escala; líder não gerencia conta
   assert.equal(pode("lider", "usuario", "ver"), false);
 });
 
-test("ajustes do Admin: nunca dão Contas, sempre incluem 'ver' e ignoram ações inventadas", () => {
+test("ajustes do Admin: podem dar Contas, sempre incluem 'ver' e ignoram ações inventadas", () => {
   const p = normalizarPermissoes({
     usuario: ["ver", "criar", "editar"],
     escala: ["publicar", "voar"],
     pessoal: "tudo",
     inventado: ["ver"],
   });
-  assert.deepEqual(p, { escala: ["ver", "publicar"] });
-  assert.equal(pode({ permissoes: p }, "usuario", "criar"), false);
+  assert.deepEqual(p, { usuario: ["ver", "criar", "editar"], escala: ["ver", "publicar"] });
+  assert.equal(pode({ permissoes: p }, "usuario", "criar"), true);
+  assert.equal(pode({ permissoes: p }, "usuario", "bloquear"), false);
   assert.equal(pode({ permissoes: p }, "escala", "ver"), true);
   assert.deepEqual(normalizarPermissoes(null), {});
 });

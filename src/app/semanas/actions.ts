@@ -26,6 +26,7 @@ import {
   type Voluntario,
 } from "@/lib/dados/escala.ts";
 import { aplicarOperacao, ErroEscala, permissaoDe, type Operacao, type SemanaDoc } from "@/lib/escala/operacoes.ts";
+import { aplicarAvisos } from "@/lib/dados/quadros-avisos.ts";
 
 export type Resultado =
   // trocas: lista atualizada, quando houve troca; semSubstituto: vagas que a troca deixou vazias
@@ -58,6 +59,20 @@ export async function operar(id: string, etag: string, op: Operacao): Promise<Re
     await registrarTrocas(id, trocas, u.usuario);
     const semSubstituto = trocas.filter((t) => t.saiu && !t.entrou).length;
     return { ok: true, semana, etag: novoEtag, trocas: await listarTrocas(id), ...(semSubstituto ? { semSubstituto } : {}) };
+  } catch (e) {
+    return falha(e);
+  }
+}
+
+/** Cria os cultos sugeridos pelos avisos (as programações escolhidas), com vagas. */
+export async function adicionarDosAvisos(id: string, etag: string, ids: string[]): Promise<Resultado> {
+  try {
+    await exigirPermissao("escala", "editar");
+    const r = await carregar(id, etag);
+    if (r.dados.status === "fechada") throw new Error("Semana fechada.");
+    const { semana, criados } = await aplicarAvisos(r.dados, ids);
+    if (!criados) return { ok: true, semana: r.dados, etag: r.etag };
+    return { ok: true, semana, etag: await salvarSemana(semana, r.etag) };
   } catch (e) {
     return falha(e);
   }
@@ -198,6 +213,12 @@ export async function novaSemana(_: EstadoNovaSemana, form: FormData): Promise<E
       u.usuario,
     );
     id = s.id;
+    // "Criar os cultos a partir dos avisos": junta as programações anunciadas para a semana.
+    if (tipo === "semana" && form.get("usarAvisos") === "on") {
+      const r = await lerSemana(s.id);
+      const { semana, criados } = r ? await aplicarAvisos(r.dados) : { semana: s, criados: 0 };
+      if (r && criados) await salvarSemana(semana, r.etag);
+    }
   } catch (e) {
     return { erro: (e as Error).message };
   }

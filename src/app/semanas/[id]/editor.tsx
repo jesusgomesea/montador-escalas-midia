@@ -5,11 +5,12 @@ import Link from "next/link";
 import { Fragment, useMemo, useState, useTransition } from "react";
 import type { Funcao, PedidoTroca, RegistroTroca, Voluntario } from "@/lib/dados/escala.ts";
 import type { Historico } from "@/lib/escala/sorteio.ts";
-import { DIAS, type Operacao, type SemanaDoc } from "@/lib/escala/operacoes.ts";
-import { dataNaSemana, ddmm, diasEntre, rotuloCurto, rotuloLongo } from "@/lib/escala/datas.ts";
+import { dataDoCulto, DIAS, type Operacao, type SemanaDoc } from "@/lib/escala/operacoes.ts";
+import { dataNaSemana, ddmm, diasEntre, rotuloCurto, rotuloLongo, somarDias } from "@/lib/escala/datas.ts";
+import { sugestoesParaSemana, type Programacao, type Sugestao } from "@/lib/escala/avisos-semana.ts";
 import { faz, textoWhatsApp, type Culto } from "@/lib/escala/sorteio.ts";
 import { SeloStatus } from "../../selo-status";
-import { adicionarVoluntario, apagar, atenderPedido, duplicar, fechar, operar, publicar, salvarModelo, type Resultado } from "../actions";
+import { adicionarDosAvisos, adicionarVoluntario, apagar, atenderPedido, duplicar, fechar, operar, publicar, salvarModelo, type Resultado } from "../actions";
 import { desenharEscala } from "./imagem";
 
 export type Permissoes = {
@@ -32,10 +33,11 @@ type Props = {
   trocasIniciais: RegistroTroca[];
   pedidosIniciais: PedidoTroca[];
   confirmacoes: Record<string, string>; // vagaId → quem confirmou que viu (só vale se ainda for a pessoa da vaga)
+  programacoes: Programacao[]; // dos avisos, nas datas desta semana (sugestão de cultos)
   perm: Permissoes;
 };
 
-export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, historico, trocasIniciais, pedidosIniciais, confirmacoes, perm }: Props) {
+export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, historico, trocasIniciais, pedidosIniciais, confirmacoes, programacoes, perm }: Props) {
   const [semana, setSemana] = useState(inicial);
   const [trocas, setTrocas] = useState(trocasIniciais);
   const [pedidos, setPedidos] = useState(pedidosIniciais);
@@ -59,6 +61,12 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, his
   }, [semana, voluntarios]);
   const preenchidasPub = semana.status === "publicada" ? semana.cultos.flatMap((c) => c.vagas.filter((v) => v.pessoaId)) : [];
   const confirmadasPub = preenchidasPub.filter((v) => confirmacoes[v.id] === v.pessoaId).length;
+  const sugestoes = useMemo(
+    () => (evento ? [] : sugestoesParaSemana(programacoes, semana.inicio, semana.cultos).filter((s) => !s.jaExiste)),
+    [evento, programacoes, semana.inicio, semana.cultos],
+  );
+  // Avisos da semana seguinte: normalmente dados no dia da última programação desta semana.
+  const ultimaData = semana.cultos.map((c) => dataDoCulto(semana, c)).filter(Boolean).sort().at(-1) ?? (semana.inicio ? somarDias(semana.inicio, 6) : undefined);
 
   function aplicar(r: Resultado & { pedidos?: PedidoTroca[] }) {
     if (r.ok) {
@@ -149,6 +157,21 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, his
         aoCriar={(v) => setVoluntarios((vs) => [...vs, v].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")))}
         aoErro={(texto) => setAviso({ texto })}
       />
+
+      {/* ───── Sugestões dos avisos ───── */}
+      {podeEditar && sugestoes.length > 0 && (
+        <SugestoesAvisos
+          sugestoes={sugestoes}
+          pendente={pendente}
+          adicionar={(ids) =>
+            iniciar(async () => {
+              const r = await adicionarDosAvisos(semana.id, etag, ids);
+              aplicar(r);
+              if (r.ok) setAviso({ ok: true, texto: `${ids.length === 1 ? "Culto adicionado" : "Cultos adicionados"} a partir dos avisos. Confira as vagas e marque quem pode servir.` });
+            })
+          }
+        />
+      )}
 
       {/* ───── Cultos ───── */}
       <section className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
@@ -293,6 +316,15 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, his
           >
             {evento ? "Duplicar evento" : "Criar próxima semana igual"}
           </button>
+        )}
+        {perm.editar && !evento && ultimaData && (
+          <Link
+            href={`/gerenciador-avisos?base=${ultimaData}`}
+            className="botao-secundario"
+            title="Programações da semana seguinte, como são anunciadas no último culto"
+          >
+            📣 Avisos da próxima semana
+          </Link>
         )}
         {perm.criarModelo && semana.cultos.length > 0 && (
           <button
@@ -1124,6 +1156,39 @@ function ImagemEscala({ semana, nome }: { semana: SemanaDoc; nome: (id: string) 
           </div>
         </>
       )}
+    </section>
+  );
+}
+
+function SugestoesAvisos({ sugestoes, pendente, adicionar }: { sugestoes: Sugestao[]; pendente: boolean; adicionar: (ids: string[]) => void }) {
+  return (
+    <section className="cartao flex flex-col gap-3 border-marca" aria-labelledby="titulo-sugestoes-avisos">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 id="titulo-sugestoes-avisos" className="text-lg font-black">
+            📣 Programações dos avisos
+          </h2>
+          <p className="text-sm text-suave">Anunciadas para esta semana e ainda sem culto aqui. Entram com as vagas do culto parecido mais recente.</p>
+        </div>
+        {sugestoes.length > 1 && (
+          <button className="botao" disabled={pendente} onClick={() => adicionar(sugestoes.map((s) => s.id))}>
+            Adicionar todas
+          </button>
+        )}
+      </div>
+      <ul className="flex flex-wrap gap-2">
+        {sugestoes.map((s) => (
+          <li key={s.id} className="flex items-center gap-2 rounded-xl border border-borda py-1 pr-1 pl-3 text-sm">
+            <span>
+              <strong>{s.titulo}</strong> · {rotuloCurto(s.data)}
+              {s.turno ? ` · ${s.turno}` : ""}
+            </span>
+            <button className="botao-secundario !min-h-8 px-3 !py-1 text-xs" disabled={pendente} onClick={() => adicionar([s.id])}>
+              + Adicionar
+            </button>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
