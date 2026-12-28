@@ -2,6 +2,8 @@
 import { useState, useTransition } from "react";
 import type { Funcao, Voluntario } from "@/lib/dados/escala.ts";
 import { DIAS_CURTOS, hoje, rotuloCurto } from "@/lib/escala/datas.ts";
+import { Icone } from "../icones";
+import { Alerta, Secao } from "../secao";
 import { apagarFuncao, editarFuncao, editarVoluntario, novaFuncao, novoVoluntario, type Dados } from "./actions";
 
 type Perm = { criarVoluntario: boolean; editarVoluntario: boolean; gerenciarFuncoes: boolean };
@@ -27,40 +29,37 @@ export function Cadastro({ inicial, perm }: { inicial: Dados; perm: Perm }) {
   const inativos = dados.voluntarios.filter((v) => !v.ativo);
 
   return (
-    <div className={`flex flex-col gap-5 ${pendente ? "cursor-progress" : ""}`}>
-      {erro && (
-        <div role="alert" className="flex items-start justify-between gap-3 rounded-xl border border-marca bg-fundo p-3 text-sm font-semibold text-marca">
-          <span>{erro}</span>
-          <button className="shrink-0 opacity-60 hover:opacity-100" onClick={() => setErro("")} aria-label="Fechar aviso">
-            ✕
-          </button>
-        </div>
+    <div className={pendente ? "cursor-progress" : ""}>
+      {erro && <Alerta texto={erro} erro aoFechar={() => setErro("")} />}
+
+      {perm.criarVoluntario && (
+        <Secao titulo="Novo voluntário">
+          <NovoVoluntario funcoes={dados.funcoes} pendente={pendente} exec={exec} />
+        </Secao>
       )}
 
-      <Funcoes funcoes={dados.funcoes} podeGerenciar={perm.gerenciarFuncoes} pendente={pendente} exec={exec} />
-
-      <section className="flex flex-col gap-3">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="text-lg font-black">Voluntários</h2>
-          <span className="text-sm text-suave">{ativos.length} ativos</span>
-        </div>
-        {perm.criarVoluntario && <NovoVoluntario funcoes={dados.funcoes} pendente={pendente} exec={exec} />}
-        {ativos.length === 0 && <p className="text-sm text-suave">Nenhum voluntário ativo ainda.</p>}
-        <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2 2xl:grid-cols-3">
-        {ativos.map((v) => (
-          <LinhaVoluntario key={v.id} v={v} funcoes={dados.funcoes} podeEditar={perm.editarVoluntario} pendente={pendente} exec={exec} />
-        ))}
+      <Secao titulo="Equipe" apoio={`${ativos.length} ativos. Toque no nome para ver e editar.`}>
+        {ativos.length === 0 && <p className="apoio">Nenhum voluntário ativo ainda.</p>}
+        <div className="lista">
+          {ativos.map((v) => (
+            <LinhaVoluntario key={v.id} v={v} funcoes={dados.funcoes} podeEditar={perm.editarVoluntario} pendente={pendente} exec={exec} />
+          ))}
         </div>
         {inativos.length > 0 && (
-          <button className="self-start text-sm font-semibold text-suave hover:text-marca" onClick={() => setVerInativos((x) => !x)}>
+          <button className="botao-texto mt-4" onClick={() => setVerInativos((x) => !x)}>
             {verInativos ? "Esconder" : "Mostrar"} inativos ({inativos.length})
           </button>
         )}
-        {verInativos &&
-          inativos.map((v) => (
-            <LinhaVoluntario key={v.id} v={v} funcoes={dados.funcoes} podeEditar={perm.editarVoluntario} pendente={pendente} exec={exec} />
-          ))}
-      </section>
+        {verInativos && (
+          <div className="lista mt-2">
+            {inativos.map((v) => (
+              <LinhaVoluntario key={v.id} v={v} funcoes={dados.funcoes} podeEditar={perm.editarVoluntario} pendente={pendente} exec={exec} />
+            ))}
+          </div>
+        )}
+      </Secao>
+
+      <Funcoes funcoes={dados.funcoes} podeGerenciar={perm.gerenciarFuncoes} pendente={pendente} exec={exec} />
     </div>
   );
 }
@@ -73,37 +72,32 @@ function Funcoes({ funcoes, podeGerenciar, pendente, exec }: { funcoes: Funcao[]
   const [editando, setEditando] = useState<string | null>(null);
 
   return (
-    <section className="cartao flex flex-col gap-3">
-      <div>
-        <h2 className="text-lg font-black">Funções</h2>
-        <p className="text-sm text-suave">
-          {podeGerenciar ? "As vagas da semana são escolhidas desta lista." : "Lista definida pelo Admin. As vagas da semana usam estas funções."}
-        </p>
-      </div>
-      {funcoes.length === 0 && <p className="text-sm text-suave">Nenhuma função cadastrada ainda{podeGerenciar ? " — comece abaixo (ex.: 🖥️ Projeção)." : "."}</p>}
-      <div className="flex flex-col gap-2">
+    <Secao titulo="Funções" apoio={podeGerenciar ? "As vagas da semana são escolhidas desta lista." : "Lista definida pelo Admin. As vagas da semana usam estas funções."}>
+      {funcoes.length === 0 && <p className="apoio">Nenhuma função cadastrada ainda{podeGerenciar ? " — comece abaixo (ex.: 🖥️ Projeção)." : "."}</p>}
+      <div className="lista">
         {funcoes.map((f) =>
           editando === f.id ? (
+            <div key={f.id} className="py-3 first:pt-0">
             <FormFuncao
-              key={f.id}
               inicial={f}
               pendente={pendente}
               aoSalvar={(e, n) => exec(() => editarFuncao(f.id, e, n), () => setEditando(null))}
               aoCancelar={() => setEditando(null)}
             />
+            </div>
           ) : (
-            <div key={f.id} className="flex items-center justify-between gap-2 rounded-xl border border-borda bg-fundo/40 px-3 py-2">
+            <div key={f.id} className="flex items-center justify-between gap-2 py-2.5 first:pt-0">
               <span className="font-semibold">
                 <span className="mr-2 text-lg">{f.emoji}</span>
                 {f.nome}
               </span>
               {podeGerenciar && (
-                <div className="flex gap-1">
-                  <button className="botao-secundario !min-h-9 !px-3 !py-1 text-xs" disabled={pendente} onClick={() => setEditando(f.id)}>
+                <div className="flex gap-5">
+                  <button className="botao-texto" disabled={pendente} onClick={() => setEditando(f.id)}>
                     Editar
                   </button>
                   <button
-                    className="botao-secundario !min-h-9 !px-3 !py-1 text-xs"
+                    className="botao-texto"
                     disabled={pendente}
                     onClick={() =>
                       confirm(`Remover a função "${f.nome}"? Ela sai dos voluntários; vagas já criadas continuam com o emoji.`) &&
@@ -119,6 +113,7 @@ function Funcoes({ funcoes, podeGerenciar, pendente, exec }: { funcoes: Funcao[]
         )}
       </div>
       {podeGerenciar && editando === null && (
+        <div className="mt-2 border-t border-borda pt-5">
         <FormFuncao
           inicial={{ emoji, nome }}
           controlado={{ setEmoji, setNome }}
@@ -133,8 +128,9 @@ function Funcoes({ funcoes, podeGerenciar, pendente, exec }: { funcoes: Funcao[]
             )
           }
         />
+        </div>
       )}
-    </section>
+    </Secao>
   );
 }
 
@@ -153,7 +149,7 @@ function FormFuncao(props: {
   const setNome = props.controlado?.setNome ?? setNomeLocal;
   return (
     <form
-      className="flex flex-wrap gap-2"
+      className="flex flex-wrap gap-3"
       onSubmit={(e) => {
         e.preventDefault();
         props.aoSalvar(emoji, nome);
@@ -177,7 +173,7 @@ function FormFuncao(props: {
 function EscolhaFuncoes({ funcoes, marcadas, aoTrocar, desativado }: { funcoes: Funcao[]; marcadas: string[]; aoTrocar: (ids: string[]) => void; desativado?: boolean }) {
   if (!funcoes.length) return null;
   return (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="flex flex-wrap gap-2">
       {funcoes.map((f) => {
         const on = marcadas.includes(f.id);
         return (
@@ -187,9 +183,7 @@ function EscolhaFuncoes({ funcoes, marcadas, aoTrocar, desativado }: { funcoes: 
             disabled={desativado}
             aria-pressed={on}
             onClick={() => aoTrocar(on ? marcadas.filter((x) => x !== f.id) : [...marcadas, f.id])}
-            className={`min-h-9 rounded-full border px-3 py-1 text-sm font-semibold transition ${
-              on ? "border-marca-solida bg-marca-solida text-white" : "border-borda bg-superficie text-suave hover:text-texto"
-            }`}
+            className="opcao"
           >
             {f.emoji} {f.nome}
           </button>
@@ -204,7 +198,7 @@ function NovoVoluntario({ funcoes, pendente, exec }: { funcoes: Funcao[]; penden
   const [habilidades, setHabilidades] = useState<string[]>([]);
   return (
     <form
-      className="cartao flex flex-col gap-3 border-dashed"
+      className="flex flex-col gap-5"
       onSubmit={(e) => {
         e.preventDefault();
         exec(
@@ -216,15 +210,15 @@ function NovoVoluntario({ funcoes, pendente, exec }: { funcoes: Funcao[]; penden
         );
       }}
     >
-      <div className="flex gap-2">
+      <div className="flex gap-3">
         <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome do voluntário" aria-label="Nome do novo voluntário" className="campo min-w-0 flex-1" />
         <button type="submit" className="botao" disabled={pendente || !nome.trim()}>
           Adicionar
         </button>
       </div>
       {funcoes.length > 0 && (
-        <div className="flex flex-col gap-1.5">
-          <span className="text-xs font-semibold text-suave">Funções que faz (nenhuma = qualquer uma):</span>
+        <div className="flex flex-col gap-2.5">
+          <span className="text-sm text-suave">Funções que faz (nenhuma = qualquer uma)</span>
           <EscolhaFuncoes funcoes={funcoes} marcadas={habilidades} aoTrocar={setHabilidades} />
         </div>
       )}
@@ -235,31 +229,139 @@ function NovoVoluntario({ funcoes, pendente, exec }: { funcoes: Funcao[]; penden
 function LinhaVoluntario({ v, funcoes, podeEditar, pendente, exec }: { v: Voluntario; funcoes: Funcao[]; podeEditar: boolean; pendente: boolean; exec: Exec }) {
   const validas = v.habilidades.filter((h) => funcoes.some((f) => f.id === h));
   const proximasFaltas = (v.indisponivel ?? []).filter((x) => x.data >= hoje());
+  const resumo = validas.length ? funcoes.filter((f) => validas.includes(f.id)).map((f) => f.nome).join(", ") : "Faz qualquer função";
+  const dias = (v.diasHabituais ?? []).map((d) => DIAS_CURTOS[d]).join(", ");
   return (
-    <article className={`cartao flex flex-col gap-3 !py-4 ${v.ativo ? "" : "opacity-60"}`}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {/* textarea que cresce com o texto: nomes longos quebram linha no celular em vez de cortar */}
-        <textarea
-          key={v.nome}
-          rows={1}
-          defaultValue={v.nome}
-          disabled={!podeEditar || pendente}
-          aria-label={`Nome de ${v.nome}`}
-          className="campo campo-cresce min-w-0 flex-1 basis-full font-bold [field-sizing:content] sm:basis-48"
-          onBlur={(e) => {
-            const nome = e.target.value.replace(/\s+/g, " ").trim();
-            if (nome && nome !== v.nome) exec(() => editarVoluntario(v.id, { nome }));
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              e.currentTarget.blur();
-            }
-          }}
-        />
+    <details className="[&:first-child>summary]:pt-0">
+      <summary className="group grid grid-cols-[1fr_auto] items-center gap-x-6 gap-y-0.5 py-4 sm:grid-cols-[13rem_1fr_auto_auto]">
+        <span className="titulo-item underline-offset-4 group-hover:underline">{v.nome}</span>
+        <span className="apoio order-last col-span-2 sm:order-none sm:col-span-1">
+          {resumo}
+          {dias && ` · ${dias}`}
+        </span>
+        {proximasFaltas.length > 0 ? (
+          <span className="hidden items-center gap-1 text-sm text-suave sm:inline-flex" title="Datas em que avisou que não pode">
+            <Icone nome="proibido" className="size-4" />
+            {proximasFaltas.length} data{proximasFaltas.length === 1 ? "" : "s"}
+          </span>
+        ) : (
+          <span className="hidden sm:block" />
+        )}
+        <Icone nome="abre" className="seta-abre size-5 text-suave" />
+      </summary>
+
+      <div className="flex flex-col gap-7 pt-3 pb-9">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-[1fr_14rem]">
+          <label className="rotulo">
+            Nome
+            {/* textarea que cresce com o texto: nomes longos quebram linha no celular em vez de cortar */}
+            <textarea
+              key={v.nome}
+              rows={1}
+              defaultValue={v.nome}
+              disabled={!podeEditar || pendente}
+              aria-label={`Nome de ${v.nome}`}
+              className="campo campo-cresce [field-sizing:content]"
+              onBlur={(e) => {
+                const nome = e.target.value.replace(/\s+/g, " ").trim();
+                if (nome && nome !== v.nome) exec(() => editarVoluntario(v.id, { nome }));
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  e.currentTarget.blur();
+                }
+              }}
+            />
+          </label>
+          <label className="rotulo">
+            <span>
+              WhatsApp <span className="font-normal text-suave">(opcional)</span>
+            </span>
+            <input
+              key={v.telefone ?? ""}
+              type="tel"
+              inputMode="tel"
+              title="Para mandar lembrete individual pela escala"
+              defaultValue={v.telefone ? `(${v.telefone.slice(0, 2)}) ${v.telefone.slice(2, -4)}-${v.telefone.slice(-4)}` : ""}
+              disabled={!podeEditar || pendente}
+              placeholder="(86) 99999-9999"
+              className="campo"
+              onBlur={(e) => {
+                const tel = e.target.value.replace(/\D/g, "");
+                if (tel !== (v.telefone ?? "")) exec(() => editarVoluntario(v.id, { telefone: e.target.value }));
+              }}
+            />
+            <span className="text-sm font-normal text-suave">Para mandar lembrete individual pela escala</span>
+          </label>
+        </div>
+
+        {funcoes.length > 0 && (
+          <div className="flex flex-col gap-2.5">
+            <span className="text-sm font-semibold">{validas.length ? "Funções que faz" : "Faz qualquer função (nenhuma marcada)"}</span>
+            <EscolhaFuncoes
+              funcoes={funcoes}
+              marcadas={validas}
+              desativado={!podeEditar || pendente}
+              aoTrocar={(ids) => exec(() => editarVoluntario(v.id, { habilidades: ids }))}
+            />
+          </div>
+        )}
+
+        <div className="flex flex-col gap-2.5">
+          <span className="text-sm font-semibold">
+            Dias habituais <span className="font-normal text-suave">(opcional — usados no botão “Marcar pelos dias habituais”)</span>
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {DIAS_CURTOS.map((d, i) => {
+              const on = v.diasHabituais?.includes(i) ?? false;
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  disabled={!podeEditar || pendente}
+                  aria-pressed={on}
+                  aria-label={`${on ? "Desmarcar" : "Marcar"} ${d}`}
+                  onClick={() =>
+                    exec(() => editarVoluntario(v.id, { diasHabituais: on ? (v.diasHabituais ?? []).filter((x) => x !== i) : [...(v.diasHabituais ?? []), i] }))
+                  }
+                  className="opcao"
+                >
+                  {d}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {proximasFaltas.length > 0 && (
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-semibold">Avisou que não pode</span>
+            <ul className="flex flex-wrap gap-x-6">
+              {proximasFaltas.map((x) => (
+                <li key={x.data} className="inline-flex min-h-10 items-center gap-1.5 text-[0.9375rem]" title={x.motivo || undefined}>
+                  <span className="font-semibold">{rotuloCurto(x.data)}</span>
+                  {x.motivo && <span className="max-w-48 truncate text-suave">{x.motivo}</span>}
+                  {podeEditar && (
+                    <button
+                      type="button"
+                      className="botao-icone !size-8"
+                      aria-label={`Tirar ${rotuloCurto(x.data)} das datas em que ${v.nome} não pode`}
+                      disabled={pendente}
+                      onClick={() => exec(() => editarVoluntario(v.id, { tirarIndisponivel: [x.data] }))}
+                    >
+                      <Icone nome="fechar" className="size-4" />
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {podeEditar && (
           <button
-            className="botao-secundario"
+            className="botao-secundario self-start"
             disabled={pendente}
             onClick={() =>
               v.ativo
@@ -271,84 +373,6 @@ function LinhaVoluntario({ v, funcoes, podeEditar, pendente, exec }: { v: Volunt
           </button>
         )}
       </div>
-      {funcoes.length > 0 && (
-        <div className="flex flex-col gap-1.5">
-          <span className="text-xs font-semibold text-suave">{validas.length ? "Faz:" : "Faz qualquer função (nenhuma marcada)"}</span>
-          <EscolhaFuncoes
-            funcoes={funcoes}
-            marcadas={validas}
-            desativado={!podeEditar || pendente}
-            aoTrocar={(ids) => exec(() => editarVoluntario(v.id, { habilidades: ids }))}
-          />
-        </div>
-      )}
-      <label className="flex flex-col gap-1.5 text-xs font-semibold text-suave">
-        📲 WhatsApp (opcional — para mandar lembrete individual pela escala)
-        <input
-          key={v.telefone ?? ""}
-          type="tel"
-          inputMode="tel"
-          defaultValue={v.telefone ? `(${v.telefone.slice(0, 2)}) ${v.telefone.slice(2, -4)}-${v.telefone.slice(-4)}` : ""}
-          disabled={!podeEditar || pendente}
-          placeholder="(86) 99999-9999"
-          className="campo max-w-56 text-sm font-normal text-texto"
-          onBlur={(e) => {
-            const tel = e.target.value.replace(/\D/g, "");
-            if (tel !== (v.telefone ?? "")) exec(() => editarVoluntario(v.id, { telefone: e.target.value }));
-          }}
-        />
-      </label>
-      {proximasFaltas.length > 0 && (
-        <div className="flex flex-col gap-1.5">
-          <span className="text-xs font-semibold text-suave">Avisou que não pode:</span>
-          <ul className="flex flex-wrap gap-1.5">
-            {proximasFaltas.map((x) => (
-              <li key={x.data} className="inline-flex items-center gap-1 rounded-full border border-borda bg-superficie py-0.5 pr-1 pl-2.5 text-xs font-bold" title={x.motivo || undefined}>
-                ⛔ {rotuloCurto(x.data)}
-                {x.motivo && <span className="max-w-40 truncate font-normal text-suave">· {x.motivo}</span>}
-                {podeEditar && (
-                  <button
-                    type="button"
-                    className="rounded-full px-1.5 text-suave hover:text-marca"
-                    aria-label={`Tirar ${rotuloCurto(x.data)} das datas em que ${v.nome} não pode`}
-                    disabled={pendente}
-                    onClick={() => exec(() => editarVoluntario(v.id, { tirarIndisponivel: [x.data] }))}
-                  >
-                    ✕
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      <div className="flex flex-col gap-1.5">
-        <span className="text-xs font-semibold text-suave">
-          {v.diasHabituais?.length ? "Costuma servir:" : "Dias habituais (opcional — usados no botão “Marcar pelos dias habituais”)"}
-        </span>
-        <div className="flex flex-wrap gap-1">
-          {DIAS_CURTOS.map((d, i) => {
-            const on = v.diasHabituais?.includes(i) ?? false;
-            return (
-              <button
-                key={d}
-                type="button"
-                disabled={!podeEditar || pendente}
-                aria-pressed={on}
-                aria-label={`${on ? "Desmarcar" : "Marcar"} ${d}`}
-                onClick={() =>
-                  exec(() => editarVoluntario(v.id, { diasHabituais: on ? (v.diasHabituais ?? []).filter((x) => x !== i) : [...(v.diasHabituais ?? []), i] }))
-                }
-                className={`min-h-9 min-w-11 rounded-full border px-2 py-1 text-xs font-bold transition ${
-                  on ? "border-texto bg-texto text-fundo" : "border-borda bg-superficie text-suave hover:text-texto"
-                }`}
-              >
-                {d}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-    </article>
+    </details>
   );
 }

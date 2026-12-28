@@ -9,6 +9,8 @@ import { dataDoCulto, DIAS, type Operacao, type SemanaDoc } from "@/lib/escala/o
 import { dataNaSemana, ddmm, diasEntre, rotuloCurto, rotuloLongo, somarDias } from "@/lib/escala/datas.ts";
 import { sugestoesParaSemana, type Programacao, type Sugestao } from "@/lib/escala/avisos-semana.ts";
 import { faz, textoWhatsApp, type Culto } from "@/lib/escala/sorteio.ts";
+import { Icone } from "../../icones";
+import { Alerta, Secao } from "../../secao";
 import { SeloStatus } from "../../selo-status";
 import { adicionarDosAvisos, adicionarVoluntario, apagar, atenderPedido, duplicar, fechar, operar, publicar, salvarModelo, type Resultado } from "../actions";
 import { desenharEscala } from "./imagem";
@@ -86,77 +88,74 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, his
   const exec = (op: Operacao) => iniciar(async () => aplicar(await operar(semana.id, etag, op)));
 
   return (
-    <div className={`flex flex-col gap-5 ${pendente ? "cursor-progress" : ""}`}>
+    <div className={pendente ? "cursor-progress" : ""}>
       {aviso && (
-        <div
-          role="alert"
-          className={`sticky top-2 z-10 flex items-start justify-between gap-3 rounded-xl border p-3 text-sm font-semibold shadow-sm ${
-            aviso.ok ? "border-borda bg-superficie" : "border-marca bg-fundo text-marca"
-          }`}
-        >
-          <span>{aviso.texto}</span>
-          {aviso.conflito ? (
+        <Alerta texto={aviso.texto} erro={!aviso.ok} aoFechar={aviso.conflito ? undefined : () => setAviso(null)}>
+          {aviso.conflito && (
             <button className="botao-secundario shrink-0" onClick={() => location.reload()}>
               Recarregar
             </button>
-          ) : (
-            <button className="shrink-0 opacity-60 hover:opacity-100" onClick={() => setAviso(null)} aria-label="Fechar aviso">
-              ✕
-            </button>
           )}
-        </div>
+        </Alerta>
       )}
 
       {/* ───── Cabeçalho ───── */}
-      <section className="cartao flex flex-col gap-3">
-        <div className="flex flex-wrap-reverse items-start justify-end gap-2 sm:flex-nowrap">
+      <header className="flex flex-col gap-6 pt-3 pb-10">
+        <div className="flex flex-col gap-2">
+          <SeloStatus status={semana.status} />
           <CampoTexto
             multilinha
             valor={semana.titulo}
             desativado={!podeEditar}
-            className="campo w-full min-w-0 text-xl font-black"
+            className="campo-livre titulo-pagina w-[calc(100%+1rem)]"
             aoSalvar={(titulo) => exec({ tipo: "editarSemana", campos: { titulo } })}
             rotuloAcessivel="Título da semana"
-          />
-          <SeloStatus status={semana.status} />
-        </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_2fr]">
-          <CampoTexto
-            valor={semana.referencia}
-            desativado={!podeEditar}
-            placeholder="Referência (ex.: Salmos 37:5)"
-            aoSalvar={(referencia) => exec({ tipo: "editarSemana", campos: { referencia } })}
-            rotuloAcessivel="Referência"
           />
           <CampoTexto
             multilinha
             valor={semana.versiculo}
             desativado={!podeEditar}
             placeholder="Versículo"
+            className="campo-livre versiculo w-full max-w-2xl"
             aoSalvar={(versiculo) => exec({ tipo: "editarSemana", campos: { versiculo } })}
             rotuloAcessivel="Versículo"
           />
         </div>
-        <Datas semana={semana} desativado={!podeEditar} exec={exec} />
-        <label className="flex items-center gap-2 text-sm font-medium">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <label className="rotulo">
+            Referência
+            <CampoTexto
+              valor={semana.referencia}
+              desativado={!podeEditar}
+              placeholder="Ex.: Salmos 37:5"
+              aoSalvar={(referencia) => exec({ tipo: "editarSemana", campos: { referencia } })}
+              rotuloAcessivel="Referência"
+            />
+          </label>
+          <Datas semana={semana} desativado={!podeEditar} exec={exec} />
+        </div>
+        <label className="flex items-center gap-3 text-[0.9375rem]">
           <input
             type="checkbox"
             checked={semana.evitarMesmoDia}
             disabled={!podeEditar}
             onChange={(e) => exec({ tipo: "editarSemana", campos: { evitarMesmoDia: e.target.checked } })}
-            className="size-4 accent-marca"
+            className="size-5 accent-texto"
           />
           Evitar a mesma pessoa em dois cultos do mesmo dia
         </label>
-      </section>
+      </header>
 
-      {/* ───── Voluntários (cadastro rápido) ───── */}
-      <Voluntarios
-        ativos={ativos}
-        podeCriar={perm.criarVoluntario && !fechada}
-        aoCriar={(v) => setVoluntarios((vs) => [...vs, v].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")))}
-        aoErro={(texto) => setAviso({ texto })}
-      />
+      {/* ───── Pedidos de troca dos voluntários ───── */}
+      {perm.trocar && !fechada && pedidos.some((p) => p.status === "pendente") && (
+        <PedidosTroca
+          pedidos={pedidos.filter((p) => p.status === "pendente")}
+          semana={semana}
+          nome={nome}
+          pendente={pendente}
+          atender={(pedidoId, aceitar) => iniciar(async () => aplicar(await atenderPedido(semana.id, etag, pedidoId, aceitar)))}
+        />
+      )}
 
       {/* ───── Sugestões dos avisos ───── */}
       {podeEditar && sugestoes.length > 0 && (
@@ -174,43 +173,50 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, his
       )}
 
       {/* ───── Cultos ───── */}
-      <section className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
-        <div className="col-span-full flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-black">{evento ? "Programação" : "Cultos"}</h2>
-            {preenchidasPub.length > 0 && (
-              <p className="text-sm text-suave">
-                👍 <strong className="text-texto">{confirmadasPub} de {preenchidasPub.length}</strong> confirmaram que viram a escala
-              </p>
+      <Secao
+        larga
+        titulo={evento ? "Programação" : "Cultos"}
+        apoio={
+          preenchidasPub.length > 0 && (
+            <>
+              <strong className="text-texto">
+                {confirmadasPub} de {preenchidasPub.length}
+              </strong>{" "}
+              confirmaram que viram a escala
+            </>
+          )
+        }
+        acao={
+          <div className="flex flex-wrap gap-3">
+            {podeEditar && semana.cultos.length > 0 && ativos.some((v) => v.diasHabituais?.length) && (
+              <button
+                className="botao-secundario"
+                disabled={pendente}
+                title="Marca como disponível, em cada culto, quem costuma servir naquele dia da semana (configurado na tela Voluntários). Não desmarca ninguém."
+                onClick={() => exec({ tipo: "marcarHabituais" })}
+              >
+                <Icone nome="calendario" />
+                Marcar pelos dias habituais
+              </button>
+            )}
+            {perm.sortear && semana.status === "rascunho" && (
+              <button
+                className="botao"
+                disabled={pendente || !semana.cultos.some((c) => c.vagas.length)}
+                onClick={() => {
+                  const preenchidas = semana.cultos.some((c) => c.vagas.some((v) => v.pessoaId && !v.travada));
+                  if (!preenchidas || confirm("Sortear de novo todas as vagas que não estão travadas (🔒)?")) exec({ tipo: "sortear" });
+                }}
+              >
+                <Icone nome="dado" />
+                Sortear {evento ? "evento" : "semana"}
+              </button>
             )}
           </div>
-          <div className="flex flex-wrap justify-end gap-2">
-          {podeEditar && semana.cultos.length > 0 && ativos.some((v) => v.diasHabituais?.length) && (
-            <button
-              className="botao-secundario"
-              disabled={pendente}
-              title="Marca como disponível, em cada culto, quem costuma servir naquele dia da semana (configurado na tela Voluntários). Não desmarca ninguém."
-              onClick={() => exec({ tipo: "marcarHabituais" })}
-            >
-              📅 Marcar pelos dias habituais
-            </button>
-          )}
-          {perm.sortear && semana.status === "rascunho" && (
-            <button
-              className="botao"
-              disabled={pendente || !semana.cultos.some((c) => c.vagas.length)}
-              onClick={() => {
-                const preenchidas = semana.cultos.some((c) => c.vagas.some((v) => v.pessoaId && !v.travada));
-                if (!preenchidas || confirm("Sortear de novo todas as vagas que não estão travadas (🔒)?")) exec({ tipo: "sortear" });
-              }}
-            >
-              🎲 Sortear {evento ? "evento" : "semana"}
-            </button>
-          )}
-          </div>
-        </div>
+        }
+      >
         {semana.cultos.length === 0 && (
-          <p className="col-span-full text-sm text-suave">{evento ? "Nenhuma programação ainda. Adicione a primeira abaixo, escolhendo o dia." : "Nenhum culto ainda. Adicione o primeiro abaixo."}</p>
+          <p className="apoio pb-6">{evento ? "Nenhuma programação ainda. Adicione a primeira abaixo, escolhendo o dia." : "Nenhum culto ainda. Adicione o primeiro abaixo."}</p>
         )}
         {semana.cultos.map((c, i) => {
           const anterior = semana.cultos[i - 1];
@@ -219,8 +225,7 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, his
           return (
             <Fragment key={c.id}>
               {abreDia && (
-                <h3 className="col-span-full mt-2 flex items-center gap-2 text-sm font-black tracking-wide text-marca uppercase">
-                  <span className="h-0.5 w-6 rounded bg-marca" aria-hidden="true" />
+                <h3 className="titulo-item border-t border-texto pt-4 pb-2">
                   {rotuloLongo(c.data!)}
                 </h3>
               )}
@@ -245,7 +250,7 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, his
           );
         })}
         {podeEditar && (
-          <div className="col-span-full">
+          <div className="border-t border-borda pt-8">
             <NovoCulto
               diasEvento={diasEvento}
               inicioSemana={evento ? undefined : semana.inicio}
@@ -253,18 +258,15 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, his
             />
           </div>
         )}
-      </section>
+      </Secao>
 
-      {/* ───── Pedidos de troca dos voluntários ───── */}
-      {perm.trocar && !fechada && pedidos.some((p) => p.status === "pendente") && (
-        <PedidosTroca
-          pedidos={pedidos.filter((p) => p.status === "pendente")}
-          semana={semana}
-          nome={nome}
-          pendente={pendente}
-          atender={(pedidoId, aceitar) => iniciar(async () => aplicar(await atenderPedido(semana.id, etag, pedidoId, aceitar)))}
-        />
-      )}
+      {/* ───── Voluntários (cadastro rápido) ───── */}
+      <Voluntarios
+        ativos={ativos}
+        podeCriar={perm.criarVoluntario && !fechada}
+        aoCriar={(v) => setVoluntarios((vs) => [...vs, v].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")))}
+        aoErro={(texto) => setAviso({ texto })}
+      />
 
       {/* ───── Troca ───── */}
       {perm.trocar && !fechada && escalados.length > 0 && (
@@ -280,7 +282,7 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, his
       <TextoWhatsApp texto={textoWhatsApp(semana, voluntarios.map((v) => ({ id: v.id, nome: v.nome, habilidades: v.habilidades })))} />
 
       {/* ───── Ações da semana ───── */}
-      <section className="cartao flex flex-wrap gap-2">
+      <section className="flex flex-wrap items-center gap-3 border-t border-texto pt-8" aria-label="Ações da semana">
         {perm.publicar && !fechada && (
           <button
             className={semana.status === "rascunho" ? "botao" : "botao-secundario"}
@@ -323,7 +325,7 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, his
             className="botao-secundario"
             title="Programações da semana seguinte, como são anunciadas no último culto"
           >
-            📣 Avisos da próxima semana
+            Avisos da próxima semana
           </Link>
         )}
         {perm.criarModelo && semana.cultos.length > 0 && (
@@ -344,7 +346,7 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, his
         )}
         {perm.apagar && (
           <button
-            className="botao-secundario ml-auto hover:!border-marca"
+            className="botao-texto ml-auto hover:!text-marca"
             disabled={pendente}
             onClick={() => {
               if (confirm("Apagar esta semana de vez? Não dá para desfazer."))
@@ -430,27 +432,12 @@ function Voluntarios(props: {
     });
 
   return (
-    <section className="cartao flex flex-col gap-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-lg font-black">Voluntários</h2>
-        <span className="text-sm text-suave">
-          {props.ativos.length} ativos ·{" "}
-          <Link href="/voluntarios" className="font-semibold hover:text-marca">
-            funções e cadastro completo →
-          </Link>
-        </span>
-      </div>
-      {props.ativos.length === 0 && <p className="text-sm opacity-70">Cadastre os voluntários para poder marcá-los nos cultos.</p>}
-      <div className="flex flex-wrap gap-1.5">
-        {props.ativos.map((v) => (
-          <span key={v.id} className="rounded-full border border-borda px-2.5 py-0.5 text-sm font-medium">
-            {v.nome}
-          </span>
-        ))}
-      </div>
+    <Recolhivel titulo="Voluntários" apoio={`${props.ativos.length} ativos. Cadastre alguém rapidamente sem sair da escala.`} aberto={props.ativos.length === 0}>
+      {props.ativos.length === 0 && <p className="apoio">Cadastre os voluntários para poder marcá-los nos cultos.</p>}
+      <p className="max-w-3xl leading-relaxed">{props.ativos.map((v) => v.nome).join(", ")}</p>
       {props.podeCriar && (
         <form
-          className="flex gap-2"
+          className="flex max-w-xl gap-3"
           onSubmit={(e) => {
             e.preventDefault();
             enviar();
@@ -468,7 +455,26 @@ function Voluntarios(props: {
           </button>
         </form>
       )}
-    </section>
+      <Link href="/voluntarios" className="link self-start text-[0.9375rem]">
+        Funções e cadastro completo
+      </Link>
+    </Recolhivel>
+  );
+}
+
+/** Seção de consulta: fica fechada, só com o título, até alguém precisar. */
+function Recolhivel({ titulo, apoio, aberto, children }: { titulo: string; apoio: string; aberto?: boolean; children: React.ReactNode }) {
+  return (
+    <details className="border-t border-borda" open={aberto || undefined}>
+      <summary className="flex items-center justify-between gap-6 py-6">
+        <div className="flex flex-col gap-1">
+          <h2 className="titulo-secao">{titulo}</h2>
+          <p className="apoio">{apoio}</p>
+        </div>
+        <Icone nome="abre" className="seta-abre size-6 text-suave" />
+      </summary>
+      <div className="flex flex-col gap-5 pb-10">{children}</div>
+    </details>
   );
 }
 
@@ -508,14 +514,14 @@ function CartaoCulto(props: {
   }
 
   return (
-    <article className="cartao flex flex-col gap-4">
+    <article className="culto flex flex-col gap-6 border-t border-borda py-9">
       {/* Cabeçalho do culto */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-3">
         <CampoTexto
           multilinha
           valor={c.titulo}
           desativado={!podeEditar}
-          className="campo min-w-0 flex-1 basis-full font-bold sm:basis-40"
+          className="campo-livre min-w-0 flex-1 basis-full text-2xl font-bold tracking-tight sm:basis-64"
           aoSalvar={(titulo) => exec({ tipo: "editarCulto", cultoId: c.id, campos: { titulo } })}
           rotuloAcessivel="Nome do culto"
         />
@@ -523,7 +529,7 @@ function CartaoCulto(props: {
           valor={c.turno}
           desativado={!podeEditar}
           placeholder="Turno (opcional)"
-          className="campo w-40"
+          className="campo w-44"
           aoSalvar={(turno) => exec({ tipo: "editarCulto", cultoId: c.id, campos: { turno } })}
           rotuloAcessivel="Turno"
         />
@@ -536,42 +542,43 @@ function CartaoCulto(props: {
           aoMudar={(campos) => exec({ tipo: "editarCulto", cultoId: c.id, campos })}
         />
         {podeEditar && (
-          <div className="flex gap-1">
+          <div className="ml-auto flex">
             <BotaoIcone titulo="Subir" desativado={props.primeiro} aoClicar={() => exec({ tipo: "moverCulto", cultoId: c.id, direcao: -1 })}>
-              ↑
+              <Icone nome="cima" />
             </BotaoIcone>
             <BotaoIcone titulo="Descer" desativado={props.ultimo} aoClicar={() => exec({ tipo: "moverCulto", cultoId: c.id, direcao: 1 })}>
-              ↓
+              <Icone nome="baixo" />
             </BotaoIcone>
             <BotaoIcone
               titulo="Remover culto"
               aoClicar={() => confirm(`Remover o culto "${c.titulo}"?`) && exec({ tipo: "removerCulto", cultoId: c.id })}
             >
-              ✕
+              <Icone nome="fechar" />
             </BotaoIcone>
           </div>
         )}
       </div>
 
+      <div className="grid grid-cols-1 gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.65fr)]">
       {/* Disponíveis */}
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-bold">
-            Quem pode servir <span className="font-medium opacity-60">({disponiveis.size})</span>
+      <div className="flex flex-col gap-3">
+        <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-4">
+          <h3 className="font-semibold">
+            Quem pode servir <span className="font-normal text-suave">({disponiveis.size})</span>
           </h3>
           {podeEditar && props.ativos.length > 0 && (
-            <div className="flex gap-2 text-xs font-semibold">
-              <button className="min-h-9 px-1 hover:text-marca" onClick={() => exec({ tipo: "disponivelTodos", cultoId: c.id, marcado: true })}>
+            <div className="flex gap-4">
+              <button className="botao-texto" onClick={() => exec({ tipo: "disponivelTodos", cultoId: c.id, marcado: true })}>
                 Marcar todos
               </button>
-              <button className="min-h-9 px-1 hover:text-marca" onClick={() => exec({ tipo: "disponivelTodos", cultoId: c.id, marcado: false })}>
+              <button className="botao-texto" onClick={() => exec({ tipo: "disponivelTodos", cultoId: c.id, marcado: false })}>
                 Limpar
               </button>
             </div>
           )}
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          {props.ativos.length === 0 && <p className="text-sm opacity-60">Cadastre voluntários acima.</p>}
+        <div className="flex flex-wrap gap-2">
+          {props.ativos.length === 0 && <p className="apoio">Cadastre voluntários abaixo.</p>}
           {props.ativos.map((v) => {
             const marcado = disponiveis.has(v.id);
             if (naoPode.has(v.id) && !marcado)
@@ -579,9 +586,10 @@ function CartaoCulto(props: {
                 <span
                   key={v.id}
                   title={`Avisou que não pode nesta data${naoPode.get(v.id) ? `: ${naoPode.get(v.id)}` : ""}`}
-                  className="inline-flex min-h-9 items-center rounded-full border border-dashed border-borda px-3 py-1 text-sm font-semibold text-suave line-through decoration-1"
+                  className="opcao !cursor-help border-dashed !text-suave"
                 >
-                  ⛔ {v.nome}
+                  <Icone nome="proibido" className="size-4" />
+                  <span className="line-through">{v.nome}</span>
                 </span>
               );
             return (
@@ -590,9 +598,7 @@ function CartaoCulto(props: {
                 disabled={!podeEditar}
                 aria-pressed={marcado}
                 onClick={() => exec({ tipo: "disponivel", cultoId: c.id, pessoaId: v.id, marcado: !marcado })}
-                className={`min-h-9 rounded-full border px-3 py-1 text-sm font-semibold transition ${
-                  marcado ? "border-marca-solida bg-marca-solida text-white" : "border-borda bg-superficie text-suave hover:text-texto"
-                }`}
+                className="opcao"
               >
                 {v.nome}
               </button>
@@ -602,19 +608,19 @@ function CartaoCulto(props: {
       </div>
 
       {/* Vagas */}
-      <div className="flex flex-col gap-2">
-        <h3 className="text-sm font-bold">Vagas</h3>
+      <div className="flex flex-col gap-3">
+        <h3 className="flex min-h-10 items-center font-semibold">Vagas</h3>
         {c.vagas.length === 0 && (
-          <p className="text-sm opacity-60">Nenhuma vaga. {comFuncoes ? "Escolha a função abaixo." : "Adicione a função abaixo (ex.: 🖥️, 📸, 🎥)."}</p>
+          <p className="apoio">Nenhuma vaga. {comFuncoes ? "Escolha a função abaixo." : "Adicione a função abaixo (ex.: 🖥️, 📸, 🎥)."}</p>
         )}
         {c.vagas.map((v) => (
-          <div key={v.id} className="flex flex-wrap items-center gap-2">
+          <div key={v.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-borda pb-3 sm:flex-nowrap sm:border-0 sm:pb-0">
             {comFuncoes ? (
               <select
                 value={v.funcaoId ?? ""}
                 disabled={!podeEditar}
                 aria-label="Função da vaga"
-                className="campo w-44"
+                className="campo w-full sm:w-46"
                 onChange={(e) => e.target.value && exec({ tipo: "editarVaga", cultoId: c.id, vagaId: v.id, funcaoId: e.target.value })}
               >
                 {!v.funcaoId && <option value="">{v.rotulo} (texto)</option>}
@@ -638,7 +644,7 @@ function CartaoCulto(props: {
               value={v.pessoaId ?? ""}
               disabled={!podeEditar}
               aria-label={`Pessoa na vaga ${v.rotulo}`}
-              className="campo min-w-40 flex-1"
+              className={`campo w-full min-w-0 sm:w-auto sm:flex-1 ${v.pessoaId ? "!font-semibold" : ""}`}
               onChange={(e) => exec({ tipo: "definirVaga", cultoId: c.id, vagaId: v.id, pessoaId: e.target.value || null })}
             >
               <option value="">—</option>
@@ -665,37 +671,37 @@ function CartaoCulto(props: {
               desativado={!podeEditar}
               aoClicar={() => exec({ tipo: "travar", cultoId: c.id, vagaId: v.id, travada: !v.travada })}
             >
-              {v.travada ? "🔒" : "🔓"}
+              <Icone nome={v.travada ? "cadeado" : "cadeadoAberto"} />
             </BotaoIcone>
             {props.publicada && v.pessoaId && (
               <span
-                className={`inline-flex size-10 shrink-0 items-center justify-center rounded-full text-base ${props.confirmacoes[v.id] === v.pessoaId ? "" : "opacity-30 grayscale"}`}
+                className={`inline-grid size-10 shrink-0 place-items-center ${props.confirmacoes[v.id] === v.pessoaId ? "text-texto [&_path]:fill-current" : "text-contorno"}`}
                 title={props.confirmacoes[v.id] === v.pessoaId ? "Confirmou que viu a escala" : "Ainda não confirmou que viu"}
                 aria-label={props.confirmacoes[v.id] === v.pessoaId ? "Confirmou que viu" : "Ainda não confirmou"}
               >
-                👍
+                <Icone nome="joinha" />
               </span>
             )}
             {props.publicada && v.pessoaId && cadastro.get(v.pessoaId)?.telefone && (
               <BotaoIcone titulo={`Mandar lembrete para ${props.nome.get(v.pessoaId)} no WhatsApp`} aoClicar={() => lembrar(v.rotulo, v.funcaoId, v.pessoaId!)}>
-                📲
+                <Icone nome="celular" />
               </BotaoIcone>
             )}
             {props.podeSortear && (
               <BotaoIcone titulo="Sortear só esta vaga" aoClicar={() => exec({ tipo: "resortear", cultoId: c.id, vagaId: v.id })}>
-                🎲
+                <Icone nome="dado" />
               </BotaoIcone>
             )}
             {podeEditar && (
               <BotaoIcone titulo="Remover vaga" aoClicar={() => exec({ tipo: "removerVaga", cultoId: c.id, vagaId: v.id })}>
-                ✕
+                <Icone nome="fechar" />
               </BotaoIcone>
             )}
           </div>
         ))}
         {podeEditar && (
           <form
-            className="flex gap-2"
+            className="flex gap-3"
             onSubmit={(e) => {
               e.preventDefault();
               if (novaVaga.trim()) {
@@ -705,7 +711,7 @@ function CartaoCulto(props: {
             }}
           >
             {comFuncoes ? (
-              <select value={novaVaga} onChange={(e) => setNovaVaga(e.target.value)} aria-label="Função da nova vaga" className="campo w-48">
+              <select value={novaVaga} onChange={(e) => setNovaVaga(e.target.value)} aria-label="Função da nova vaga" className="campo w-44 !border-borda">
                 <option value="">Nova vaga…</option>
                 {funcoes.map((f) => (
                   <option key={f.id} value={f.id}>
@@ -719,7 +725,7 @@ function CartaoCulto(props: {
                 onChange={(e) => setNovaVaga(e.target.value)}
                 placeholder="Nova vaga (ex.: 🖥️/🎥)"
                 aria-label="Função da nova vaga"
-                className="campo w-48"
+                className="campo w-44 !border-borda"
               />
             )}
             <button type="submit" className="botao-secundario" disabled={!novaVaga.trim()}>
@@ -727,6 +733,7 @@ function CartaoCulto(props: {
             </button>
           </form>
         )}
+      </div>
       </div>
     </article>
   );
@@ -740,9 +747,8 @@ function BotaoIcone(props: { titulo: string; aoClicar: () => void; desativado?: 
       aria-label={props.titulo}
       disabled={props.desativado}
       onClick={props.aoClicar}
-      className={`grid size-9 place-items-center rounded-lg border text-base transition hover:border-marca disabled:opacity-30 ${
-        props.ativo ? "border-marca" : "border-borda"
-      }`}
+      className="botao-icone"
+      data-ativo={props.ativo}
     >
       {props.children}
     </button>
@@ -753,7 +759,7 @@ function BotaoIcone(props: { titulo: string; aoClicar: () => void; desativado?: 
 function Datas({ semana, desativado, exec }: { semana: SemanaDoc; desativado: boolean; exec: (op: Operacao) => void }) {
   if (semana.tipo === "evento")
     return (
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <>
         <label className="rotulo">
           Primeiro dia
           <input
@@ -775,11 +781,11 @@ function Datas({ semana, desativado, exec }: { semana: SemanaDoc; desativado: bo
             onChange={(e) => e.target.value && exec({ tipo: "editarSemana", campos: { inicio: semana.inicio, fim: e.target.value } })}
           />
         </label>
-      </div>
+      </>
     );
   return (
-    <label className="rotulo sm:max-w-xs">
-      Início da semana <span className="font-normal text-suave">(opcional — mostra a data de cada culto)</span>
+    <label className="rotulo">
+      Início da semana
       <input
         type="date"
         value={semana.inicio ?? ""}
@@ -787,6 +793,7 @@ function Datas({ semana, desativado, exec }: { semana: SemanaDoc; desativado: bo
         className="campo"
         onChange={(e) => exec({ tipo: "editarSemana", campos: { inicio: e.target.value } })}
       />
+      <span className="font-normal text-suave">Opcional: mostra a data de cada culto.</span>
     </label>
   );
 }
@@ -848,7 +855,7 @@ function NovoCulto({
   const evento = !!diasEvento;
   return (
     <form
-      className="cartao flex flex-wrap items-end gap-2 border-dashed"
+      className="flex flex-wrap items-end gap-3"
       onSubmit={(e) => {
         e.preventDefault();
         if (!titulo.trim()) return;
@@ -883,7 +890,7 @@ function NovoCulto({
           }}
         />
       </label>
-      <button type="submit" className="botao" disabled={!titulo.trim()}>
+      <button type="submit" className="botao-secundario" disabled={!titulo.trim()}>
         + {evento ? "Programação" : "Culto"}
       </button>
     </form>
@@ -893,14 +900,11 @@ function NovoCulto({
 function AlguemNaoPode({ escalados, aoConfirmar }: { escalados: Voluntario[]; aoConfirmar: (id: string) => void }) {
   const [pessoa, setPessoa] = useState("");
   return (
-    <section className="cartao flex flex-col gap-3">
-      <div>
-        <h2 className="text-lg font-black">Alguém não pode?</h2>
-        <p className="text-sm opacity-70">
-          Escolha quem avisou que não pode. O sistema tira a pessoa dos cultos em que está, sorteia substitutos e registra a troca.
-        </p>
-      </div>
-      <div className="flex flex-wrap gap-2">
+    <Secao
+      titulo="Alguém não pode?"
+      apoio="Escolha quem avisou que não pode. O sistema tira a pessoa dos cultos em que está, sorteia substitutos e registra a troca."
+    >
+      <div className="flex max-w-xl flex-wrap gap-3">
         <select value={pessoa} onChange={(e) => setPessoa(e.target.value)} className="campo min-w-48 flex-1" aria-label="Quem não pode">
           <option value="">Escolha a pessoa…</option>
           {escalados.map((v) => (
@@ -910,7 +914,7 @@ function AlguemNaoPode({ escalados, aoConfirmar }: { escalados: Voluntario[]; ao
           ))}
         </select>
         <button
-          className="botao"
+          className="botao-secundario"
           disabled={!pessoa}
           onClick={() => {
             const n = escalados.find((v) => v.id === pessoa)?.nome;
@@ -923,7 +927,7 @@ function AlguemNaoPode({ escalados, aoConfirmar }: { escalados: Voluntario[]; ao
           Trocar
         </button>
       </div>
-    </section>
+    </Secao>
   );
 }
 
@@ -947,25 +951,17 @@ function Equilibrio({ semana, ativos, historico }: { semana: SemanaDoc; ativos: 
   const parados = linhas.filter((l) => l.disponivel > 0 && l.aqui === 0).length;
 
   return (
-    <details className="cartao group">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-black">Equilíbrio</h2>
-          <p className="text-sm text-suave">
-            Quem está servindo mais e menos{parados ? ` · ${parados} disponíve${parados === 1 ? "l" : "is"} sem escala` : ""}.
-          </p>
-        </div>
-        <span className="text-suave transition group-open:rotate-180" aria-hidden="true">
-          ▾
-        </span>
-      </summary>
-      <table className="mt-4 w-full text-sm">
+    <Recolhivel
+      titulo="Equilíbrio"
+      apoio={`Quem está servindo mais e menos${parados ? ` · ${parados} disponíve${parados === 1 ? "l" : "is"} sem escala` : ""}.`}
+    >
+      <table className="w-full text-[0.9375rem]">
         <thead>
-          <tr className="text-left text-xs text-suave">
-            <th className="py-1 font-semibold">Voluntário</th>
-            <th className="py-1 font-semibold">Aqui</th>
-            <th className="hidden py-1 font-semibold sm:table-cell">Disponível em</th>
-            <th className="py-1 text-right font-semibold" title="Peso das semanas fechadas: metade do anterior + escalas da semana">
+          <tr className="text-left text-sm text-suave">
+            <th className="py-2 font-semibold">Voluntário</th>
+            <th className="py-2 font-semibold">Aqui</th>
+            <th className="hidden py-2 font-semibold sm:table-cell">Disponível em</th>
+            <th className="py-2 text-right font-semibold" title="Peso das semanas fechadas: metade do anterior + escalas da semana">
               Histórico
             </th>
           </tr>
@@ -973,23 +969,23 @@ function Equilibrio({ semana, ativos, historico }: { semana: SemanaDoc; ativos: 
         <tbody>
           {linhas.map((l) => (
             <tr key={l.id} className="border-t border-borda">
-              <td className="py-1.5 pr-2 font-semibold">{l.nome}</td>
-              <td className="py-1.5 pr-2">
+              <td className="py-2.5 pr-2 font-semibold">{l.nome}</td>
+              <td className="py-2.5 pr-2">
                 <div className="flex items-center gap-2">
                   <span className="w-4 text-right font-bold tabular-nums">{l.aqui}</span>
-                  <span className="h-2 rounded-full bg-marca-solida/80" style={{ width: `${(l.aqui / max) * 80}px` }} aria-hidden="true" />
-                  {l.disponivel > 0 && l.aqui === 0 && <span className="text-xs font-semibold text-marca">disponível, sem escala</span>}
+                  <span className="h-1.5 bg-texto" style={{ width: `${(l.aqui / max) * 80}px` }} aria-hidden="true" />
+                  {l.disponivel > 0 && l.aqui === 0 && <span className="text-sm font-medium text-suave">disponível, sem escala</span>}
                 </div>
               </td>
-              <td className="hidden py-1.5 pr-2 text-suave tabular-nums sm:table-cell">
+              <td className="hidden py-2.5 pr-2 text-suave tabular-nums sm:table-cell">
                 {l.disponivel} de {semana.cultos.length}
               </td>
-              <td className="py-1.5 text-right text-suave tabular-nums">{l.hist.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}</td>
+              <td className="py-2.5 text-right text-suave tabular-nums">{l.hist.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}</td>
             </tr>
           ))}
         </tbody>
       </table>
-    </details>
+    </Recolhivel>
   );
 }
 
@@ -1008,35 +1004,30 @@ function PedidosTroca({
   atender: (pedidoId: string, aceitar: boolean) => void;
 }) {
   return (
-    <section className="cartao flex flex-col gap-3 border-marca">
-      <div>
-        <h2 className="text-lg font-black">🔁 Pedidos de troca</h2>
-        <p className="text-sm text-suave">Voluntários avisaram que não podem. Sorteie um substituto ou recuse e converse com a pessoa.</p>
-      </div>
-      <ul className="flex flex-col gap-3">
+    <Secao titulo={<span className="text-marca">Pedidos de troca</span>} apoio="Voluntários avisaram que não podem. Sorteie um substituto ou recuse e converse com a pessoa.">
+      <ul className="lista">
         {pedidos.map((p) => {
           const c = semana.cultos.find((x) => x.id === p.cultoId);
           const v = c?.vagas.find((x) => x.id === p.vagaId);
           const data = c ? (c.data ?? dataNaSemana(semana.inicio, c.dia)) : undefined;
           const jaTrocado = !v || v.pessoaId !== p.voluntarioId;
           return (
-            <li key={p.id} className="flex flex-col gap-2 border-t border-borda pt-3 sm:flex-row sm:items-center sm:justify-between">
+            <li key={p.id} className="flex flex-col gap-4 py-5 first:pt-0 last:pb-0 md:flex-row md:items-center md:justify-between md:gap-8">
               <div className="min-w-0">
-                <p className="font-bold">
-                  {nome.get(p.voluntarioId) ?? "Voluntário"} não pode
-                  <span className="font-semibold text-suave">
-                    {" "}
-                    · {v?.rotulo} {c?.titulo ?? "culto removido"}
+                <p className="titulo-item">{nome.get(p.voluntarioId) ?? "Voluntário"} não pode</p>
+                <p className="apoio">
+                  <span>
+                    {v?.rotulo} {c?.titulo ?? "culto removido"}
                     {data ? ` · ${rotuloCurto(data)}` : c ? ` · ${DIAS[c.dia]}` : ""}
                     {c?.turno ? ` · ${c.turno}` : ""}
                   </span>
                 </p>
-                {p.motivo && <p className="text-sm text-suave italic">“{p.motivo}”</p>}
+                {p.motivo && <p className="apoio">“{p.motivo}”</p>}
                 {jaTrocado && <p className="text-sm font-semibold">A vaga já foi trocada. Só falta concluir o pedido.</p>}
               </div>
-              <div className="flex shrink-0 flex-wrap gap-2">
+              <div className="flex shrink-0 flex-wrap gap-3">
                 <button className="botao" disabled={pendente} onClick={() => atender(p.id, true)}>
-                  {jaTrocado ? "Concluir" : "🎲 Sortear substituto"}
+                  {jaTrocado ? "Concluir" : "Sortear substituto"}
                 </button>
                 {!jaTrocado && (
                   <button
@@ -1052,7 +1043,7 @@ function PedidosTroca({
           );
         })}
       </ul>
-    </section>
+    </Secao>
   );
 }
 
@@ -1066,33 +1057,22 @@ function HistoricoTrocas({ trocas, semana, nome }: { trocas: RegistroTroca[]; se
   const quando = (iso: string) =>
     new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Fortaleza" });
   return (
-    <details className="cartao group">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-black">Trocas registradas</h2>
-          <p className="text-sm text-suave">
-            {trocas.length} troca{trocas.length === 1 ? "" : "s"} depois de publicar.
-          </p>
-        </div>
-        <span className="text-suave transition group-open:rotate-180" aria-hidden="true">
-          ▾
-        </span>
-      </summary>
-      <ul className="mt-3 flex flex-col gap-2 text-sm">
+    <Recolhivel titulo="Trocas registradas" apoio={`${trocas.length} troca${trocas.length === 1 ? "" : "s"} depois de publicar.`}>
+      <ul className="lista">
         {trocas.map((t) => (
-          <li key={t.id} className="flex flex-wrap items-baseline gap-x-2 border-t border-borda pt-2">
+          <li key={t.id} className="flex flex-wrap items-baseline gap-x-4 py-3 first:pt-0">
             <span className="font-semibold">{onde(t)}</span>
             <span>
               <span className="text-suave line-through">{t.saiu ? (nome.get(t.saiu) ?? "?") : "—"}</span> →{" "}
-              <span className="font-bold">{t.entrou ? (nome.get(t.entrou) ?? "?") : "ninguém disponível"}</span>
+              <span className="font-semibold">{t.entrou ? (nome.get(t.entrou) ?? "?") : "ninguém disponível"}</span>
             </span>
-            <span className="text-xs text-suave">
+            <span className="text-sm text-suave">
               {quando(t.criadoEm)} · {t.feitaPor}
             </span>
           </li>
         ))}
       </ul>
-    </details>
+    </Recolhivel>
   );
 }
 
@@ -1123,28 +1103,27 @@ function ImagemEscala({ semana, nome }: { semana: SemanaDoc; nome: (id: string) 
   const podeCompartilhar = arquivo !== null && typeof navigator !== "undefined" && !!navigator.canShare?.({ files: [arquivo] });
 
   return (
-    <section className="cartao flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-black">Imagem para o WhatsApp</h2>
-          <p className="text-sm text-suave">1080×1350, fundo branco, com o logo.</p>
-        </div>
-        <button className={url && !desatualizada ? "botao-secundario" : "botao"} disabled={gerando} onClick={gerar}>
+    <Secao
+      titulo="Imagem para o WhatsApp"
+      apoio="1080×1350, fundo branco, com o logo."
+      acao={
+        <button className="botao-secundario" disabled={gerando} onClick={gerar}>
           {gerando ? "Gerando…" : url ? (desatualizada ? "Atualizar imagem" : "Gerar de novo") : "Gerar imagem"}
         </button>
-      </div>
+      }
+    >
       {url && (
-        <>
-          {desatualizada && <p className="text-sm font-semibold text-marca">A escala mudou depois desta imagem. Atualize antes de enviar.</p>}
+        <div className="flex flex-col items-start gap-5">
+          {desatualizada && <p className="font-semibold text-marca">A escala mudou depois desta imagem. Atualize antes de enviar.</p>}
           {/* eslint-disable-next-line @next/next/no-img-element -- imagem gerada na hora (blob) */}
           <img
             src={url}
             alt="Pré-visualização da escala"
             width={1080}
             height={1350}
-            className={`mx-auto w-full max-w-sm rounded-xl border border-borda shadow-lg ${desatualizada ? "opacity-50" : ""}`}
+            className={`w-full max-w-sm border border-borda ${desatualizada ? "opacity-50" : ""}`}
           />
-          <div className="flex flex-wrap justify-center gap-2">
+          <div className="flex flex-wrap gap-3">
             <a href={url} download={arquivo?.name} className="botao">
               Baixar PNG
             </a>
@@ -1154,51 +1133,48 @@ function ImagemEscala({ semana, nome }: { semana: SemanaDoc; nome: (id: string) 
               </button>
             )}
           </div>
-        </>
+        </div>
       )}
-    </section>
+    </Secao>
   );
 }
 
 function SugestoesAvisos({ sugestoes, pendente, adicionar }: { sugestoes: Sugestao[]; pendente: boolean; adicionar: (ids: string[]) => void }) {
   return (
-    <section className="cartao flex flex-col gap-3 border-marca" aria-labelledby="titulo-sugestoes-avisos">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 id="titulo-sugestoes-avisos" className="text-lg font-black">
-            📣 Programações dos avisos
-          </h2>
-          <p className="text-sm text-suave">Anunciadas para esta semana e ainda sem culto aqui. Entram com as vagas do culto parecido mais recente.</p>
-        </div>
-        {sugestoes.length > 1 && (
-          <button className="botao" disabled={pendente} onClick={() => adicionar(sugestoes.map((s) => s.id))}>
+    <Secao
+      titulo="Programações dos avisos"
+      apoio="Anunciadas para esta semana e ainda sem culto aqui. Entram com as vagas do culto parecido mais recente."
+      acao={
+        sugestoes.length > 1 && (
+          <button className="botao-secundario" disabled={pendente} onClick={() => adicionar(sugestoes.map((s) => s.id))}>
             Adicionar todas
           </button>
-        )}
-      </div>
-      <ul className="flex flex-wrap gap-2">
+        )
+      }
+    >
+      <ul className="lista">
         {sugestoes.map((s) => (
-          <li key={s.id} className="flex items-center gap-2 rounded-xl border border-borda py-1 pr-1 pl-3 text-sm">
+          <li key={s.id} className="flex items-center justify-between gap-4 py-2.5 first:pt-0">
             <span>
               <strong>{s.titulo}</strong> · {rotuloCurto(s.data)}
               {s.turno ? ` · ${s.turno}` : ""}
             </span>
-            <button className="botao-secundario !min-h-8 px-3 !py-1 text-xs" disabled={pendente} onClick={() => adicionar([s.id])}>
+            <button className="botao-texto" disabled={pendente} onClick={() => adicionar([s.id])}>
               + Adicionar
             </button>
           </li>
         ))}
       </ul>
-    </section>
+    </Secao>
   );
 }
 
 function TextoWhatsApp({ texto }: { texto: string }) {
   const [copiado, setCopiado] = useState(false);
   return (
-    <section className="cartao flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-black">Texto para o WhatsApp</h2>
+    <Secao
+      titulo="Texto para o WhatsApp"
+      acao={
         <button
           className="botao-secundario"
           onClick={async () => {
@@ -1209,8 +1185,9 @@ function TextoWhatsApp({ texto }: { texto: string }) {
         >
           {copiado ? "Copiado ✓" : "Copiar"}
         </button>
-      </div>
-      <pre className="max-h-96 overflow-auto rounded-xl border border-borda bg-fundo p-3 font-sans text-sm whitespace-pre-wrap">{texto}</pre>
-    </section>
+      }
+    >
+      <pre className="max-h-96 overflow-auto rounded-md bg-superficie p-5 font-sans text-[0.9375rem] whitespace-pre-wrap">{texto}</pre>
+    </Secao>
   );
 }

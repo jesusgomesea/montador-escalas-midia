@@ -15,8 +15,8 @@ export const metadata: Metadata = { title: "Gerenciador de avisos · Mídia IBN 
 
 export default function PaginaAvisos({ searchParams }: PageProps<"/gerenciador-avisos">) {
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-4 sm:px-6 lg:px-10">
-      <Suspense fallback={<p className="text-sm text-suave">Carregando avisos…</p>}>
+    <main className="pagina">
+      <Suspense fallback={<p className="apoio py-10">Carregando avisos…</p>}>
         <Conteudo searchParams={searchParams} />
       </Suspense>
     </main>
@@ -40,12 +40,14 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/gerenciado
   return (
     <>
       <Topo usuario={u} />
-      <div>
-        <h1 className="text-3xl font-black">Gerenciador de avisos</h1>
-        <p className="text-sm text-suave">
-          Escreva as programações da semana ao lado de cada dia. O texto para o grupo sai pronto, e o que tem escala de mídia vira culto na escala.
-        </p>
-      </div>
+      <header className="cabecalho-pagina">
+        <div className="flex max-w-2xl flex-col gap-3">
+          <h1 className="titulo-pagina">Gerenciador de avisos</h1>
+          <p className="apoio">
+            Escreva as programações da semana ao lado de cada dia. O texto para o grupo sai pronto, e o que tem escala de mídia vira culto na escala.
+          </p>
+        </div>
+      </header>
       <PainelAvisos
         quadros={quadros}
         inicioInicial={inicio}

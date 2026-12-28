@@ -12,8 +12,8 @@ export const metadata: Metadata = { title: "Usuários · Mídia IBN Teresina" };
 
 export default function PaginaUsuarios() {
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-4 sm:px-6 lg:px-10">
-      <Suspense fallback={<p className="text-sm text-suave">Carregando…</p>}>
+    <main className="pagina">
+      <Suspense fallback={<p className="apoio py-10">Carregando…</p>}>
         <Conteudo />
       </Suspense>
     </main>
@@ -26,13 +26,15 @@ async function Conteudo() {
     return (
       <>
         <Topo usuario={u} />
-        <section className="cartao">
-          <h1 className="text-xl font-black">Sem acesso</h1>
-          <p className="text-sm text-suave">Você não tem permissão para gerenciar as contas do portal.</p>
-          <Link href="/" className="botao-secundario mt-3">
-            Voltar
-          </Link>
-        </section>
+        <header className="cabecalho-pagina">
+          <div className="flex flex-col items-start gap-3">
+            <h1 className="titulo-pagina">Sem acesso</h1>
+            <p className="apoio">Você não tem permissão para gerenciar as contas do portal.</p>
+            <Link href="/" className="botao-secundario mt-3">
+              Voltar
+            </Link>
+          </div>
+        </header>
       </>
     );
 
@@ -40,17 +42,17 @@ async function Conteudo() {
   return (
     <>
       <Topo usuario={u} />
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-black tracking-tight">Usuários</h1>
-          <p className="text-sm text-suave">Contas de acesso ao portal. Voluntários com conta veem a própria escala, marcam quando podem servir e pedem troca.</p>
+      <header className="cabecalho-pagina">
+        <div className="flex max-w-2xl flex-col gap-3">
+          <h1 className="titulo-pagina">Usuários</h1>
+          <p className="apoio">Contas de acesso ao portal. Voluntários com conta veem a própria escala, marcam quando podem servir e pedem troca.</p>
         </div>
         {u.papel === "admin" && (
           <Link href="/usuarios/permissoes" className="botao-secundario">
-            🔐 Permissões dos papéis
+            Permissões dos papéis
           </Link>
         )}
-      </div>
+      </header>
       <Gerenciar inicial={usuarios.map(publico)} eu={u.usuario} souAdmin={u.papel === "admin"} voluntarios={voluntarios.map((v) => ({ id: v.id, nome: v.nome, ativo: v.ativo }))} />
     </>
   );

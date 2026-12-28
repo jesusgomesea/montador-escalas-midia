@@ -10,8 +10,8 @@ export const metadata: Metadata = { title: "Voluntários · Mídia IBN Teresina"
 
 export default function PaginaVoluntarios() {
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-4 sm:px-6 lg:px-10">
-      <Suspense fallback={<p className="text-sm text-suave">Carregando…</p>}>
+    <main className="pagina">
+      <Suspense fallback={<p className="apoio py-10">Carregando…</p>}>
         <Conteudo />
       </Suspense>
     </main>
@@ -24,10 +24,12 @@ async function Conteudo() {
   return (
     <>
       <Topo usuario={u} />
-      <div>
-        <h1 className="text-3xl font-black tracking-tight">Voluntários</h1>
-        <p className="text-sm text-suave">Quem serve no ministério e quais funções cada um faz. Sem função marcada = faz qualquer uma.</p>
-      </div>
+      <header className="cabecalho-pagina">
+        <div className="flex max-w-2xl flex-col gap-3">
+          <h1 className="titulo-pagina">Voluntários</h1>
+          <p className="apoio">Quem serve no ministério e quais funções cada um faz. Sem função marcada = faz qualquer uma.</p>
+        </div>
+      </header>
       <Cadastro
         inicial={{ voluntarios, funcoes }}
         perm={{

@@ -104,7 +104,8 @@ export async function desenharEscala(
   nome: (id: string) => string | undefined,
 ): Promise<void> {
   const fonte = getComputedStyle(document.body).fontFamily;
-  await Promise.all(["500", "600", "700", "800"].map((p) => document.fonts.load(`${p} 32px ${fonte}`)));
+  // allSettled: sem Arial no aparelho, a fonte reserva do Next falha ao carregar; a Montserrat basta.
+  await Promise.allSettled(["500", "600", "700", "800"].map((p) => document.fonts.load(`${p} 32px ${fonte}`)));
   const logo = new Image();
   logo.src = "/marca/logo-tema-claro.png";
   await logo.decode();

@@ -15,6 +15,7 @@ import {
   type PapelEditavel,
   type Recurso,
 } from "@/lib/auth/permissoes.ts";
+import { Alerta, Secao } from "../../secao";
 import { restaurarPermissoes, salvarPermissoes } from "../actions";
 
 const canonico = (c: ConfigPermissoes) => JSON.stringify(PAPEIS_EDITAVEIS.map((p) => normalizarPermissoes(c[p])));
@@ -42,31 +43,30 @@ export function TabelaPermissoes({ inicial, ajustado }: { inicial: ConfigPermiss
   }
 
   return (
-    <div className={`flex flex-col gap-4 ${pendente ? "cursor-progress" : ""}`}>
-      {aviso && (
-        <div role="alert" className={`rounded-xl border p-3 text-sm font-semibold ${aviso.erro ? "border-marca text-marca" : "border-borda bg-superficie"}`}>
-          {aviso.texto}
-        </div>
-      )}
+    <div className={pendente ? "cursor-progress" : ""}>
+      {aviso && <Alerta texto={aviso.texto} erro={aviso.erro} aoFechar={() => setAviso(null)} />}
 
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+      <div>
         {RECURSOS.map((r) => {
           const soAdmin = SO_ADMIN.includes(r);
           return (
-            <section key={r} className="cartao flex flex-col gap-2">
-              <h2 className="text-lg font-black">{nomeRecurso[r]}</h2>
-              {soAdmin && <p className="text-sm text-suave">Só o Admin. Assim ninguém consegue se promover a Admin.</p>}
-              {r === "usuario" && (
-                <p className="text-sm text-suave">
-                  Quem não é Admin nunca cria nem mexe em contas de Admin, nem muda o próprio papel. Esta tela de permissões continua só do Admin.
-                </p>
-              )}
-              <table className="w-full text-sm">
+            <Secao
+              key={r}
+              titulo={nomeRecurso[r]}
+              apoio={
+                soAdmin
+                  ? "Só o Admin. Assim ninguém consegue se promover a Admin."
+                  : r === "usuario"
+                    ? "Quem não é Admin nunca cria nem mexe em contas de Admin, nem muda o próprio papel. Esta tela de permissões continua só do Admin."
+                    : undefined
+              }
+            >
+              <table className="w-full text-[0.9375rem]">
                 <thead>
-                  <tr className="text-left text-xs tracking-wide text-suave uppercase">
-                    <th className="py-1 font-bold">Pode…</th>
+                  <tr className="text-left text-sm text-suave">
+                    <th className="pb-2 font-semibold">Pode…</th>
                     {PAPEIS_EDITAVEIS.map((p) => (
-                      <th key={p} className="w-20 py-1 text-center font-bold sm:w-24">
+                      <th key={p} className="w-20 pb-2 text-center font-semibold sm:w-24">
                         {nomePapel[p]}
                       </th>
                     ))}
@@ -89,7 +89,7 @@ export function TabelaPermissoes({ inicial, ajustado }: { inicial: ConfigPermiss
                                 onChange={() => alternar(p, r, a)}
                                 aria-label={`${nomePapel[p]}: ${(nomeAcao[r] as Record<string, string>)[a]}`}
                                 title={ehPadrao ? "Marcado no padrão" : "Desmarcado no padrão"}
-                                className="size-5 accent-marca"
+                                className="size-5 accent-texto"
                               />
                             </label>
                           </td>
@@ -99,12 +99,12 @@ export function TabelaPermissoes({ inicial, ajustado }: { inicial: ConfigPermiss
                   ))}
                 </tbody>
               </table>
-            </section>
+            </Secao>
           );
         })}
       </div>
 
-      <div className="cromo sticky bottom-3 flex flex-wrap items-center gap-2 p-3">
+      <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-texto bg-fundo py-4">
         <button
           className="botao"
           disabled={!mudou || pendente}

@@ -15,7 +15,7 @@ export function NovaSemana({ modelos, programacoes = [] }: { modelos: { id: stri
 
   if (!aberto)
     return (
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-3">
         <button className="botao" onClick={() => setAberto("semana")}>
           + Nova semana
         </button>
@@ -28,27 +28,20 @@ export function NovaSemana({ modelos, programacoes = [] }: { modelos: { id: stri
   const evento = aberto === "evento";
   const doAviso = evento ? [] : sugestoesParaSemana(programacoes, inicio, []);
   return (
-    <form action={acao} className="cartao flex flex-col gap-3">
+    <form action={acao} className="flex w-full basis-full flex-col gap-6 border-t border-texto pt-8">
       <input type="hidden" name="tipo" value={aberto} />
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-black">{evento ? "Novo evento" : "Nova semana"}</h2>
-        <div className="flex rounded-full border border-borda p-0.5 text-sm font-bold" role="tablist" aria-label="Tipo de escala">
+      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2">
+        <h2 className="titulo-secao">{evento ? "Novo evento" : "Nova semana"}</h2>
+        <div className="flex gap-6" role="tablist" aria-label="Tipo de escala">
           {(["semana", "evento"] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              role="tab"
-              aria-selected={aberto === t}
-              onClick={() => setAberto(t)}
-              className={`rounded-full px-3 py-1 transition ${aberto === t ? "bg-marca-solida text-white" : "text-suave hover:text-texto"}`}
-            >
+            <button key={t} type="button" role="tab" aria-selected={aberto === t} onClick={() => setAberto(t)} className="aba">
               {t === "semana" ? "Semana" : "Evento"}
             </button>
           ))}
         </div>
       </div>
       {evento && (
-        <p className="text-sm text-suave">Conferência, acampamento, congresso… Os dias são criados a partir das datas, e cada culto ou programação fica no seu dia.</p>
+        <p className="apoio max-w-2xl">Conferência, acampamento, congresso… Os dias são criados a partir das datas, e cada culto ou programação fica no seu dia.</p>
       )}
       <label className="rotulo">
         {evento ? "Nome do evento" : "Título"}
@@ -61,7 +54,7 @@ export function NovaSemana({ modelos, programacoes = [] }: { modelos: { id: stri
           className="campo"
         />
       </label>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-2">
         <label className="rotulo">
           {evento ? "Primeiro dia" : "Início da semana"}
           <input
@@ -83,7 +76,7 @@ export function NovaSemana({ modelos, programacoes = [] }: { modelos: { id: stri
           </label>
         )}
       </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_2fr]">
+      <div className="grid grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-[1fr_2fr]">
         <label className="rotulo">
           Referência
           <input name="referencia" placeholder="Salmos 37:5" className="campo" />
@@ -107,16 +100,16 @@ export function NovaSemana({ modelos, programacoes = [] }: { modelos: { id: stri
         </label>
       )}
       {doAviso.length > 0 && (
-        <label className="flex items-start gap-2 rounded-xl border border-borda p-3 text-sm">
-          <input type="checkbox" name="usarAvisos" defaultChecked className="mt-0.5 size-4 accent-marca" />
+        <label className="flex items-start gap-3 text-[0.9375rem]">
+          <input type="checkbox" name="usarAvisos" defaultChecked className="mt-0.5 size-5 accent-texto" />
           <span>
-            <strong>📣 Já criar os cultos a partir dos avisos</strong>
+            <strong>Já criar os cultos a partir dos avisos</strong>
             <span className="block text-suave">{doAviso.map((s) => `${s.titulo} (${rotuloCurto(s.data)}${s.turno ? ` · ${s.turno}` : ""})`).join(" · ")}</span>
           </span>
         </label>
       )}
       {estado?.erro && <p className="text-sm font-semibold text-marca">{estado.erro}</p>}
-      <div className="flex gap-2">
+      <div className="flex gap-3">
         <button type="submit" disabled={enviando} className="botao">
           {enviando ? "Criando…" : evento ? "Criar evento" : "Criar semana"}
         </button>

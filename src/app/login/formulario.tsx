@@ -6,8 +6,8 @@ export function FormularioLogin() {
   const [estado, acao, enviando] = useActionState(entrar, undefined);
 
   return (
-    <form action={acao} className="flex flex-col gap-4">
-      <label className="flex flex-col gap-1 text-sm font-semibold">
+    <form action={acao} className="flex flex-col gap-5">
+      <label className="rotulo">
         Usuário
         <input
           name="usuario"
@@ -20,7 +20,7 @@ export function FormularioLogin() {
           className="campo"
         />
       </label>
-      <label className="flex flex-col gap-1 text-sm font-semibold">
+      <label className="rotulo">
         Senha
         <input name="senha" type="password" autoComplete="current-password" required className="campo" />
       </label>
@@ -29,7 +29,7 @@ export function FormularioLogin() {
           {estado.erro}
         </p>
       )}
-      <button type="submit" disabled={enviando} className="botao mt-1">
+      <button type="submit" disabled={enviando} className="botao mt-2">
         {enviando ? "Entrando…" : "Entrar"}
       </button>
     </form>

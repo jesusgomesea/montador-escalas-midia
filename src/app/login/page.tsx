@@ -10,18 +10,18 @@ export const metadata: Metadata = { title: "Entrar · Mídia IBN Teresina" };
 
 export default function PaginaLogin() {
   return (
-    <main className="relative flex flex-1 items-center justify-center p-4">
+    <main className="relative flex flex-1 items-center justify-center px-5">
       <Suspense>
         <JaLogado />
       </Suspense>
       <div className="absolute top-4 right-4">
         <BotaoTema />
       </div>
-      <div className="flex w-full max-w-sm flex-col items-center gap-6">
-        <Logo className="h-20 w-auto" />
-        <section className="cartao w-full">
-          <h1 className="text-2xl font-black tracking-tight">Ministério de Mídia</h1>
-          <p className="mb-6 text-sm text-suave">Acesso da equipe: líderes e voluntários com conta</p>
+      <div className="flex w-full max-w-sm flex-col gap-12 py-16">
+        <Logo className="h-16 w-auto self-start" />
+        <section>
+          <h1 className="titulo-pagina !text-[2rem]">Ministério de Mídia</h1>
+          <p className="apoio mt-2 mb-8">Acesso da equipe: líderes e voluntários com conta</p>
           <FormularioLogin />
         </section>
       </div>

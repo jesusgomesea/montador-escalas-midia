@@ -5,6 +5,8 @@ import { useState, useTransition } from "react";
 import { DIAS_LONGOS, ddmm, diaDaSemana, diasEntre, rotuloCurto, somarDias } from "@/lib/escala/datas.ts";
 import { lerTextoAvisos, ordenar, sugerirEscala, sugestoesParaSemana, textoDosAvisos, type Programacao } from "@/lib/escala/avisos-semana.ts";
 import type { QuadroAvisos } from "@/lib/dados/quadros-avisos.ts";
+import { Icone } from "../icones";
+import { Alerta } from "../secao";
 import { apagarAvisos, montarEscalaDosAvisos, salvarAvisos } from "./actions";
 
 type SemanaResumo = { id: string; inicio: string; status: string; cultos: { titulo: string; dia: number }[] };
@@ -113,50 +115,45 @@ export function PainelAvisos(props: { quadros: QuadroAvisos[]; inicioInicial: st
   })();
 
   return (
-    <div className={`flex flex-col gap-5 ${pendente ? "cursor-progress" : ""}`}>
+    <div className={pendente ? "cursor-progress" : ""}>
       {/* ───── Semana ───── */}
-      <div className="cartao flex flex-wrap items-center justify-between gap-3 !py-3">
-        <button className="botao-secundario" onClick={() => trocarSemana(-1)} aria-label="Semana anterior">
-          ← Anterior
-        </button>
-        <div className="text-center">
-          <p className="text-xs font-bold tracking-wide text-suave uppercase">Avisos da semana</p>
-          <p className="text-xl font-black">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-t border-borda py-6">
+        <div>
+          <p className="titulo-secao">
             {rotuloCurto(inicio)} a {rotuloCurto(fim)}
           </p>
-          <p className="text-xs text-suave">{atual ? (sujo ? "Mudanças não salvas" : "Salvos ✓") : sujo ? "Ainda não salvos" : "Nada lançado nesta semana"}</p>
+          <p className="text-sm text-suave">{atual ? (sujo ? "Mudanças não salvas" : "Avisos salvos ✓") : sujo ? "Ainda não salvos" : "Nada lançado nesta semana"}</p>
         </div>
-        <button className="botao-secundario" onClick={() => trocarSemana(1)} aria-label="Próxima semana">
-          Próxima →
-        </button>
-      </div>
-
-      {msg && (
-        <div role="alert" className={`flex items-start justify-between gap-3 rounded-xl border p-3 text-sm font-semibold ${msg.ok ? "border-borda bg-superficie" : "border-marca text-marca"}`}>
-          <span>{msg.texto}</span>
-          <button className="opacity-60 hover:opacity-100" onClick={() => setMsg(null)} aria-label="Fechar aviso">
-            ✕
+        <div className="flex gap-3">
+          <button className="botao-secundario" onClick={() => trocarSemana(-1)} aria-label="Semana anterior">
+            ← Anterior
+          </button>
+          <button className="botao-secundario" onClick={() => trocarSemana(1)} aria-label="Próxima semana">
+            Próxima →
           </button>
         </div>
-      )}
+      </div>
 
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+      {msg && <Alerta texto={msg.texto} erro={!msg.ok} aoFechar={() => setMsg(null)} />}
+
+      <div className="grid grid-cols-1 items-start gap-x-14 border-t border-borda lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
         {/* ───── Agenda ───── */}
-        <section className="cartao flex flex-col gap-3" aria-labelledby="titulo-agenda">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h2 id="titulo-agenda" className="text-lg font-black">
+        <section className="flex flex-col gap-6 py-10" aria-labelledby="titulo-agenda">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="flex flex-col gap-1.5">
+              <h2 id="titulo-agenda" className="titulo-secao">
                 Programação de cada dia
               </h2>
-              <p className="text-sm text-suave">Escreva ao lado do dia. Dia sem nada fica fora do aviso.</p>
+              <p className="apoio">Escreva ao lado do dia. Dia sem nada fica fora do aviso.</p>
             </div>
             <button className="botao-secundario" onClick={() => setColando((v) => !v)}>
-              📋 Colar do WhatsApp
+              <Icone nome="colar" />
+              Colar do WhatsApp
             </button>
           </div>
 
           {colando && (
-            <div className="flex flex-col gap-2 rounded-xl border border-borda p-3">
+            <div className="flex flex-col gap-4 border-y border-borda py-6">
               <label className="rotulo">
                 Cole o aviso como ele vai no grupo
                 <textarea
@@ -165,10 +162,10 @@ export function PainelAvisos(props: { quadros: QuadroAvisos[]; inicioInicial: st
                   rows={6}
                   autoFocus
                   placeholder={"AVISOS:\n- QUARTA: Quarta Profética\n- SÁBADO: Culto\n- DOMINGO: Culto da Família"}
-                  className="campo font-mono text-sm"
+                  className="campo text-[0.9375rem]"
                 />
               </label>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-3">
                 <button
                   className="botao"
                   disabled={!colado.trim()}
@@ -195,15 +192,15 @@ export function PainelAvisos(props: { quadros: QuadroAvisos[]; inicioInicial: st
             </div>
           )}
 
-          <ul className="flex flex-col">
+          <ul className="lista border-y border-borda">
             {dias.map((dia) => {
               const doDia = daSemana.filter((p) => p.data === dia);
               const linhas = [...doDia, { id: vazioDe(dia), data: dia, texto: "", hora: "", escala: false, vazio: true }];
               return (
-                <li key={dia} className="grid grid-cols-[4.75rem_1fr] gap-x-2 border-t border-borda py-2 first:border-t-0">
+                <li key={dia} className="grid grid-cols-[4.75rem_1fr] gap-x-4 py-3">
                   <div className="pt-2">
-                    <p className="text-sm font-black text-marca uppercase">{DIAS_LONGOS[diaDaSemana(dia)]}</p>
-                    <p className="text-xs text-suave">{ddmm(dia)}</p>
+                    <p className="leading-tight font-semibold">{DIAS_LONGOS[diaDaSemana(dia)]}</p>
+                    <p className="text-sm text-suave tabular-nums">{ddmm(dia)}</p>
                   </div>
                   <div className="flex min-w-0 flex-col gap-1.5">
                     {linhas.map((p) => {
@@ -211,7 +208,7 @@ export function PainelAvisos(props: { quadros: QuadroAvisos[]; inicioInicial: st
                       if (vazio && doDia.length && !extras.has(dia)) {
                         // Linha extra discreta para mais uma programação no mesmo dia.
                         return (
-                          <button key={p.id} className="self-start text-xs font-semibold text-suave hover:text-marca" onClick={() => {
+                          <button key={p.id} className="botao-texto self-start" onClick={() => {
                               setExtras((s) => new Set(s).add(dia));
                               setFocar(p.id);
                             }}>
@@ -220,14 +217,14 @@ export function PainelAvisos(props: { quadros: QuadroAvisos[]; inicioInicial: st
                         );
                       }
                       return (
-                        <div key={p.id} className="flex min-w-0 flex-wrap items-center gap-1.5 sm:flex-nowrap">
+                        <div key={p.id} className="flex min-w-0 flex-wrap items-center gap-2 sm:flex-nowrap">
                           <input
                             value={p.texto}
                             autoFocus={focar === p.id}
                             aria-label={`Programação de ${DIAS_LONGOS[diaDaSemana(dia)]}`}
                             placeholder={vazio ? "Digite a programação…" : ""}
                             onChange={(e) => (vazio ? e.target.value && criarNoDia(dia, e.target.value) : editar(p.id, { texto: e.target.value }))}
-                            className={`campo min-w-0 flex-1 !py-1.5 ${vazio ? "border-dashed" : ""}`}
+                            className={`campo min-w-0 flex-1 basis-full sm:basis-0 ${vazio ? "!border-borda" : "font-semibold"}`}
                           />
                           {!vazio && (
                             <>
@@ -236,7 +233,7 @@ export function PainelAvisos(props: { quadros: QuadroAvisos[]; inicioInicial: st
                                 aria-label="Hora (opcional)"
                                 placeholder="hora"
                                 onChange={(e) => editar(p.id, { hora: e.target.value })}
-                                className="campo w-16 !px-2 !py-1.5 text-sm"
+                                className="campo w-18 !px-2 text-center"
                               />
                               <button
                                 type="button"
@@ -246,12 +243,12 @@ export function PainelAvisos(props: { quadros: QuadroAvisos[]; inicioInicial: st
                                   setManuais((m) => new Set(m).add(p.id));
                                   editar(p.id, { escala: !p.escala });
                                 }}
-                                className={`rounded-full border px-3 py-1.5 text-xs font-bold whitespace-nowrap transition ${p.escala ? "border-marca bg-marca-solida text-white" : "border-borda text-suave"}`}
+                                className="opcao"
                               >
-                                🎬 {p.escala ? "Tem mídia" : "Sem mídia"}
+                                {p.escala ? "Tem mídia" : "Sem mídia"}
                               </button>
-                              <button className="px-2 text-suave hover:text-marca" aria-label={`Remover ${p.texto || "programação"}`} onClick={() => mudar((xs) => xs.filter((x) => x.id !== p.id))}>
-                                ✕
+                              <button className="botao-icone" aria-label={`Remover ${p.texto || "programação"}`} onClick={() => mudar((xs) => xs.filter((x) => x.id !== p.id))}>
+                                <Icone nome="fechar" className="size-4" />
                               </button>
                             </>
                           )}
@@ -264,7 +261,7 @@ export function PainelAvisos(props: { quadros: QuadroAvisos[]; inicioInicial: st
             })}
           </ul>
 
-          <div className="flex flex-wrap items-center gap-2 border-t border-borda pt-3">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
             <button
               className="botao"
               disabled={pendente || !sujo}
@@ -276,10 +273,10 @@ export function PainelAvisos(props: { quadros: QuadroAvisos[]; inicioInicial: st
             >
               {sujo ? "Salvar avisos" : "Salvo ✓"}
             </button>
-            <span className="text-xs text-suave">🎬 Tem mídia = precisa de escala; vira culto na escala.</span>
+            <span className="text-sm text-suave">Tem mídia = precisa de escala; vira culto na escala.</span>
             {atual && (
               <button
-                className="ml-auto text-sm font-semibold text-suave hover:text-marca"
+                className="botao-texto ml-auto"
                 disabled={pendente}
                 onClick={() => {
                   if (!confirm("Apagar os avisos desta semana? As escalas já montadas não mudam.")) return;
@@ -298,14 +295,14 @@ export function PainelAvisos(props: { quadros: QuadroAvisos[]; inicioInicial: st
           </div>
         </section>
 
-        <div className="flex min-w-0 flex-col gap-5">
+        <div className="min-w-0 lg:border-l lg:border-borda lg:pl-14">
           {/* ───── Texto para o grupo ───── */}
-          <section className="cartao flex flex-col gap-3" aria-labelledby="titulo-texto">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="titulo-texto" className="text-lg font-black">
+          <section className="flex flex-col gap-5 border-t border-borda py-10 lg:border-t-0" aria-labelledby="titulo-texto">
+            <div className="flex flex-col gap-4">
+              <h2 id="titulo-texto" className="titulo-secao">
                 Como fica no grupo
               </h2>
-              <div className="flex gap-2">
+              <div className="order-last flex gap-3">
                 <button
                   className="botao-secundario"
                   disabled={!daSemana.some((p) => p.texto.trim())}
@@ -318,35 +315,36 @@ export function PainelAvisos(props: { quadros: QuadroAvisos[]; inicioInicial: st
                   {copiado ? "Copiado ✓" : "Copiar"}
                 </button>
                 <a className="botao-secundario" href={`https://wa.me/?text=${encodeURIComponent(texto)}`} target="_blank" rel="noreferrer">
-                  📲 WhatsApp
+                  <Icone nome="celular" />
+                  WhatsApp
                 </a>
               </div>
             </div>
-            <pre className="rounded-xl border border-borda bg-fundo p-3 font-sans text-sm whitespace-pre-wrap">
+            <pre className="rounded-md bg-superficie p-5 font-sans text-[0.9375rem] whitespace-pre-wrap">
               {daSemana.some((p) => p.texto.trim()) ? texto : "O texto aparece aqui enquanto você escreve."}
             </pre>
           </section>
 
           {/* ───── Escala ───── */}
-          <section className="cartao flex flex-col gap-3" aria-labelledby="titulo-sugestao">
-            <div>
-              <h2 id="titulo-sugestao" className="text-lg font-black">
-                📋 Levar para a escala
+          <section className="flex flex-col gap-5 border-t border-borda py-10" aria-labelledby="titulo-sugestao">
+            <div className="flex flex-col gap-1.5">
+              <h2 id="titulo-sugestao" className="titulo-secao">
+                Levar para a escala
               </h2>
-              <p className="text-sm text-suave">As programações com 🎬 viram cultos, já com as vagas do culto parecido mais recente.</p>
+              <p className="apoio">As programações com mídia viram cultos, já com as vagas do culto parecido mais recente.</p>
             </div>
-            {porSemana.length === 0 && <p className="text-sm text-suave">Nenhuma programação com 🎬 ainda.</p>}
+            {porSemana.length === 0 && <p className="apoio">Nenhuma programação com mídia ainda.</p>}
             {porSemana.map((g) => (
-              <div key={g.inicio} className="flex flex-col gap-2 rounded-xl border border-borda p-3">
-                <p className="text-sm font-bold">
+              <div key={g.inicio} className="flex flex-col gap-2 not-last:border-b not-last:border-borda not-last:pb-6">
+                <p className="font-semibold">
                   Escala de {ddmm(g.inicio)} a {ddmm(somarDias(g.inicio, 6))}
-                  {g.semana && <span className="ml-1 text-xs font-semibold text-suave">· {g.faltam ? "já criada" : "tudo já está nela"}</span>}
+                  {g.semana && <span className="ml-1 text-sm font-medium text-suave">· {g.faltam ? "já criada" : "tudo já está nela"}</span>}
                 </p>
-                <p className="text-sm text-suave">
+                <p className="apoio">
                   {g.itens.map((p) => `${g.existentes.has(p.id) ? "✓ " : ""}${p.texto} (${rotuloCurto(p.data)}${p.hora ? ` · ${p.hora}` : ""})`).join(" · ")}
                 </p>
                 <button
-                  className={`${g.semana && (!g.faltam || g.semana.status !== "rascunho") ? "botao-secundario" : "botao"} self-start`}
+                  className={`${g.semana && (!g.faltam || g.semana.status !== "rascunho") ? "botao-secundario" : "botao"} mt-2 self-start`}
                   disabled={pendente}
                   onClick={() =>
                     iniciar(async () => {

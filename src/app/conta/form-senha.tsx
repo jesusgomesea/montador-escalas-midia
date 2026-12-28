@@ -10,14 +10,13 @@ export function FormSenha() {
   }, [estado]);
 
   return (
-    <form ref={form} action={enviar} className="cartao flex flex-col gap-3">
-      <h2 className="text-lg font-black">Trocar minha senha</h2>
+    <form ref={form} action={enviar} className="flex max-w-sm flex-col gap-5">
       <label className="rotulo">
         Senha atual
         <input name="atual" type="password" required autoComplete="current-password" className="campo" />
       </label>
       <label className="rotulo">
-        Nova senha <span className="font-normal text-suave">(mín. 8 caracteres)</span>
+        <span>Nova senha <span className="font-normal text-suave">(mín. 8 caracteres)</span></span>
         <input name="nova" type="password" required minLength={8} autoComplete="new-password" className="campo" />
       </label>
       <label className="rotulo">
@@ -31,7 +30,7 @@ export function FormSenha() {
       )}
       {estado?.ok && (
         <p role="status" className="text-sm font-semibold">
-          ✅ Senha trocada. Outros aparelhos precisarão entrar de novo.
+          Senha trocada. Outros aparelhos precisarão entrar de novo.
         </p>
       )}
       <button type="submit" className="botao self-start" disabled={pendente}>

@@ -76,7 +76,7 @@ export async function MinhaEscala({ u, eu }: { u: Sessao; eu: string }) {
   return (
     <>
       {meuCadastro && !meuCadastro.ativo && (
-        <p role="alert" className="cartao border-marca text-sm font-semibold text-marca">
+        <p role="alert" className="mb-8 border-t border-borda pt-6 font-semibold text-marca">
           Seu cadastro de voluntário está inativo no momento, então você não entra nos sorteios. Fale com um líder.
         </p>
       )}

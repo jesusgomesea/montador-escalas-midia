@@ -1,6 +1,7 @@
 "use client";
 // Tema: segue o aparelho até o líder escolher no botão; a escolha fica gravada neste aparelho.
 import { useLayoutEffect, useSyncExternalStore } from "react";
+import { Icone } from "./icones";
 
 const CHAVE = "tema";
 type Tema = "light" | "dark";
@@ -48,7 +49,8 @@ function assinar(cb: () => void) {
   };
 }
 
-export function BotaoTema() {
+/** Só o ícone (páginas sem login) ou uma linha com texto (menu da conta). */
+export function BotaoTema({ className = "botao-icone", comTexto }: { className?: string; comTexto?: boolean }) {
   const tema = useSyncExternalStore(assinar, temaAtual, () => null);
   const trocar = () => {
     const novo: Tema = temaAtual() === "dark" ? "light" : "dark";
@@ -60,8 +62,9 @@ export function BotaoTema() {
   };
   const rotulo = tema === "dark" ? "Usar tema claro" : "Usar tema escuro";
   return (
-    <button type="button" onClick={trocar} className="botao-secundario size-10 !p-0 text-lg" title={rotulo} aria-label={rotulo}>
-      <span aria-hidden="true">{tema === "dark" ? "☀️" : tema === "light" ? "🌙" : "◐"}</span>
+    <button type="button" onClick={trocar} className={className} title={comTexto ? undefined : rotulo} aria-label={rotulo}>
+      {comTexto && rotulo}
+      <Icone nome={tema === "dark" ? "sol" : "lua"} className={comTexto ? "ml-auto size-4" : "size-5"} />
     </button>
   );
 }

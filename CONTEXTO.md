@@ -63,5 +63,12 @@ Roteiro do voluntário: em Voluntários, cadastre a pessoa → em Usuários, "+ 
 - ✅ **Gerenciador de avisos** (`/gerenciador-avisos`, Líder e Admin): a semana seguinte (segunda a domingo) como agenda: escreve-se a programação ao lado de cada dia (← Anterior / Próxima → trocam a semana), ou "📋 Colar do WhatsApp" preenche a agenda a partir do texto ("- QUARTA: Quarta Profética"). 🎬 Tem mídia já vem ligado nos cultos e marca o que precisa de escala. O texto do grupo aparece ao lado enquanto se escreve. Gera o texto para o grupo e vira sugestão de cultos: "Criar a escala da semana", "📣 Programações dos avisos" no editor e "Já criar os cultos a partir dos avisos" na Nova semana — com as vagas do culto parecido mais recente. Guardado em `quadros-avisos/<id>`. Atalho no editor: "📣 Avisos da próxima semana".
 - ✅ **Contas liberáveis para o Líder** na tela Permissões. Quem não é Admin nunca cria nem mexe em Admin, nem muda o próprio papel; a tela Permissões continua só do Admin.
 
+## Evolução 3: visual editorial (28/12/2026)
+- Troca o Liquid Glass (item 5 acima) por um visual editorial: fundo sólido, linhas de 1px, muito espaço, Montserrat com hierarquia clara. Mesmas funções, textos e cores da igreja.
+- **Vermelho só na ação principal e no que pede atenção.** O que está marcado (Posso, Tem mídia, funções, quem pode servir) é preto com ✓ (branco no tema escuro).
+- Menu do topo com o dia a dia (Semanas, Minha escala, Avisos, Voluntários, Relatório). Minha conta, Usuários, tema e Sair ficam no menu com o nome da pessoa.
+- Na escala, os pedidos de troca vêm antes dos cultos; Voluntários e Equilíbrio ficam recolhidos. Em Voluntários, toca-se no nome para abrir o cadastro.
+- Peças comuns: `src/app/secao.tsx` (Secao, Alerta), `src/app/icones.tsx`, `src/app/navegacao.tsx`; estilos em `src/app/globals.css`.
+
 ## Prompt para colar no Claude Code
 "Leia CONTEXTO.md e o código desta pasta. Crie o projeto do portal (Next.js + Better Auth + Prisma + Tailwind v4) com a escala como primeiro módulo, seguindo as decisões. Antes de cada etapa, me explique o que vai acontecer e me pergunte o que importa. Responda em português."

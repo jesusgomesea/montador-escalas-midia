@@ -2,6 +2,8 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { diasEntre, rotuloLongo } from "@/lib/escala/datas.ts";
+import { Icone } from "../icones";
+import { Alerta, Secao, SeloEvento } from "../secao";
 import { cancelarPedido, confirmarMinhaVaga, marcarDisponivel, pedirTroca, salvarIndisponibilidade } from "./actions";
 
 export type ItemVaga = {
@@ -67,35 +69,24 @@ export function PainelVoluntario({
   const resolvidos = pedidos.filter((p) => p.status !== "pendente");
 
   return (
-    <div className={`flex flex-col gap-8 ${pendente ? "cursor-progress" : ""}`}>
-      {aviso && (
-        <div
-          role="alert"
-          className={`sticky top-2 z-10 flex items-start justify-between gap-3 rounded-xl border p-3 text-sm font-semibold shadow-sm ${
-            aviso.erro ? "border-marca bg-fundo text-marca" : "border-borda bg-superficie"
-          }`}
-        >
-          <span>{aviso.texto}</span>
-          <button className="shrink-0 opacity-60 hover:opacity-100" onClick={() => setAviso(null)} aria-label="Fechar aviso">
-            ✕
-          </button>
-        </div>
-      )}
+    <div className={pendente ? "cursor-progress" : ""}>
+      {aviso && <Alerta texto={aviso.texto} erro={aviso.erro} aoFechar={() => setAviso(null)} />}
 
       {/* ───── Próximas escalas ───── */}
-      <section className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
-        <div className="col-span-full">
-          <h2 className="text-lg font-black">Quando você serve</h2>
-          <p className="text-sm text-suave">Escalas publicadas pelos líderes.</p>
-          {vagas.length > 0 && (
-            <a href="/minha-escala/agenda" download className="botao-secundario mt-2 inline-flex">
-              📆 Adicionar à minha agenda
+      <Secao
+        titulo="Quando você serve"
+        apoio="Escalas publicadas pelos líderes."
+        acao={
+          vagas.length > 0 && (
+            <a href="/minha-escala/agenda" download className="botao-secundario">
+              <Icone nome="calendario" />
+              Adicionar à minha agenda
             </a>
-          )}
-        </div>
-        {vagas.length === 0 && (
-          <p className="col-span-full cartao text-sm text-suave">Você não está em nenhuma escala publicada agora. Quando os líderes publicarem, aparece aqui.</p>
-        )}
+          )
+        }
+      >
+        {vagas.length === 0 && <p className="apoio">Você não está em nenhuma escala publicada agora. Quando os líderes publicarem, aparece aqui.</p>}
+        <div className="lista">
         {vagas.map((v) => (
           <CartaoVaga
             key={v.chave}
@@ -122,35 +113,34 @@ export function PainelVoluntario({
             }
           />
         ))}
-      </section>
+        </div>
+      </Secao>
 
       {resolvidos.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-lg font-black">Seus pedidos de troca</h2>
-          <ul className="grid grid-cols-1 gap-2 md:grid-cols-2">
+        <Secao titulo="Seus pedidos de troca">
+          <ul className="lista">
             {resolvidos.map((p) => (
-              <li key={p.id} className="cartao !py-3 text-sm">
-                <p className="font-bold">{p.onde}</p>
+              <li key={p.id} className="flex flex-col gap-1 py-4 first:pt-0">
+                <p className="titulo-item">{p.onde}</p>
                 {p.status === "aceito" ? (
-                  <p>✅ Troca feita{p.substituto ? `: ${p.substituto} entrou no seu lugar.` : ". A vaga ficou com os líderes."}</p>
+                  <p className="apoio">Troca feita{p.substituto ? `: ${p.substituto} entrou no seu lugar.` : ". A vaga ficou com os líderes."}</p>
                 ) : (
-                  <p className="text-marca">✋ Pedido recusado: você continua na escala. Fale com um líder.</p>
+                  <p className="text-[0.9375rem] font-semibold text-marca">Pedido recusado: você continua na escala. Fale com um líder.</p>
                 )}
               </li>
             ))}
           </ul>
-        </section>
+        </Secao>
       )}
 
       {/* ───── Disponibilidade ───── */}
       {podeDisponibilidade && (
-        <section className="flex flex-col gap-3">
-          <div>
-            <h2 className="text-lg font-black">Quando você pode servir?</h2>
-            <p className="text-sm text-suave">Escalas que os líderes ainda estão montando. Toque nos cultos em que você pode: o sorteio só escolhe entre quem marcou.</p>
-          </div>
-          {emMontagem.length === 0 && <p className="cartao text-sm text-suave">Nenhuma escala em montagem agora.</p>}
-          <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <Secao
+          titulo="Quando você pode servir?"
+          apoio="Escalas que os líderes ainda estão montando. Toque nos cultos em que você pode: o sorteio só escolhe entre quem marcou."
+        >
+          {emMontagem.length === 0 && <p className="apoio">Nenhuma escala em montagem agora.</p>}
+          <div className="flex flex-col gap-10">
             {emMontagem.map((s) => (
               <Disponibilidade
                 key={s.id}
@@ -167,7 +157,7 @@ export function PainelVoluntario({
               />
             ))}
           </div>
-        </section>
+        </Secao>
       )}
 
       {/* ───── Datas em que não pode ───── */}
@@ -204,16 +194,13 @@ function DatasIndisponiveis({
     } else grupos.push({ de: x.data, ate: x.data, motivo: x.motivo, datas: [x.data] });
   }
   return (
-    <section className="flex flex-col gap-3" aria-labelledby="titulo-datas">
-      <div>
-        <h2 id="titulo-datas" className="text-lg font-black">
-          📅 Datas em que não posso servir
-        </h2>
-        <p className="text-sm text-suave">Viagem, férias, plantão no trabalho… Avise com antecedência: o sorteio não escolhe você nessas datas.</p>
-      </div>
-      <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
+    <Secao
+      titulo="Datas em que não posso servir"
+      apoio="Viagem, férias, plantão no trabalho… Avise com antecedência: o sorteio não escolhe você nessas datas."
+    >
+      <div className="grid grid-cols-1 items-start gap-x-12 gap-y-10 md:grid-cols-2">
         <form
-          className="cartao flex flex-col gap-3"
+          className="flex flex-col gap-5"
           onSubmit={(e) => {
             e.preventDefault();
             if (!de) return;
@@ -227,36 +214,40 @@ function DatasIndisponiveis({
             });
           }}
         >
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-5 min-[420px]:grid-cols-2 min-[420px]:gap-4">
             <label className="rotulo">
               De
               <input type="date" required value={de} onChange={(e) => setDe(e.target.value)} className="campo" />
             </label>
             <label className="rotulo">
-              Até <span className="font-normal text-suave">(opcional)</span>
+              <span>
+                Até <span className="font-normal text-suave">(opcional)</span>
+              </span>
               <input type="date" value={ate} min={de || undefined} onChange={(e) => setAte(e.target.value)} className="campo" />
             </label>
           </div>
           <label className="rotulo">
-            Motivo <span className="font-normal text-suave">(opcional, só os líderes veem)</span>
+            <span>
+              Motivo <span className="font-normal text-suave">(opcional, só os líderes veem)</span>
+            </span>
             <input value={motivo} maxLength={120} onChange={(e) => setMotivo(e.target.value)} className="campo" placeholder="Ex.: viagem em família" />
           </label>
           <button type="submit" className="botao self-start" disabled={pendente || !de}>
             Salvar datas
           </button>
         </form>
-        <div className="cartao flex flex-col gap-2">
-          {grupos.length === 0 && <p className="text-sm text-suave">Nenhuma data marcada. Você aparece como disponível para os líderes.</p>}
-          <ul className="flex flex-col gap-2">
+        <div>
+          {grupos.length === 0 && <p className="apoio">Nenhuma data marcada. Você aparece como disponível para os líderes.</p>}
+          <ul className="lista">
             {grupos.map((g) => (
-              <li key={g.de} className="flex items-center justify-between gap-3 rounded-xl bg-superficie px-3 py-2 text-sm">
+              <li key={g.de} className="flex items-center justify-between gap-4 py-4 first:pt-0">
                 <span className="min-w-0">
-                  <span className="block font-bold">⛔ {g.de === g.ate ? rotuloLongo(g.de) : `${rotuloLongo(g.de)} a ${rotuloLongo(g.ate)}`}</span>
-                  {g.motivo && <span className="block truncate text-suave">{g.motivo}</span>}
+                  <span className="block font-semibold">{g.de === g.ate ? rotuloLongo(g.de) : `${rotuloLongo(g.de)} a ${rotuloLongo(g.ate)}`}</span>
+                  {g.motivo && <span className="apoio block truncate">{g.motivo}</span>}
                 </span>
                 <button
                   type="button"
-                  className="botao-secundario shrink-0"
+                  className="botao-texto shrink-0"
                   disabled={pendente}
                   onClick={() => salvar(lista.filter((x) => !g.datas.includes(x.data)), "Data removida.")}
                 >
@@ -267,7 +258,7 @@ function DatasIndisponiveis({
           </ul>
         </div>
       </div>
-    </section>
+    </Secao>
   );
 }
 
@@ -291,100 +282,109 @@ function CartaoVaga({
   const [aberto, setAberto] = useState(false);
   const [motivo, setMotivo] = useState("");
   return (
-    <article className={`cartao flex flex-col gap-3 ${v.hoje ? "border-marca" : ""}`}>
-      <div>
-        <p className={`text-xs font-black tracking-wide uppercase ${v.hoje ? "text-marca" : "text-suave"}`}>
-          {v.hoje ? "Hoje · " : ""}
-          {v.quando}
-          {v.turno && ` · ${v.turno}`}
-        </p>
-        <h3 className="text-lg leading-tight font-black">{v.culto}</h3>
-        <p className="text-sm text-suave">
-          {v.evento && <span className="mr-1.5 rounded-full bg-marca-solida px-2 py-0.5 text-[0.65rem] font-black tracking-wide text-white uppercase">Evento</span>}
-          {v.escala}
-        </p>
-      </div>
-      <p className="flex items-center gap-2 rounded-xl bg-superficie px-3 py-2 font-bold">
-        <span className="text-xl" aria-hidden="true">
-          {v.rotulo}
-        </span>
-        <span>Você{v.nomeFuncao ? ` · ${v.nomeFuncao}` : ""}</span>
-      </p>
-      {v.colegas.length > 0 && (
-        <ul className="flex flex-col gap-1 text-sm">
-          {v.colegas.map((c, i) => (
-            <li key={i} className="flex items-center gap-2">
-              <span className="w-7 text-center" aria-hidden="true">
-                {c.rotulo}
-              </span>
-              <span className={c.nome === "a definir" ? "text-suave" : "font-semibold"}>{c.nome}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {!pedido &&
-        (v.confirmada ? (
-          <p className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold">
-            <span>✅ Você confirmou que viu</span>
-            <button type="button" className="text-xs font-semibold text-suave underline-offset-2 hover:underline" disabled={pendente} onClick={() => confirmar(false)}>
-              Desfazer
-            </button>
+    <article className="flex flex-col gap-5 py-8 first:pt-0 last:pb-0">
+      <div className="grid grid-cols-1 gap-x-10 gap-y-4 sm:grid-cols-[1fr_14rem]">
+        <div>
+          <p className={`text-sm font-semibold ${v.hoje ? "text-marca" : "text-suave"}`}>
+            {v.hoje ? "Hoje · " : ""}
+            {v.quando}
+            {v.turno && ` · ${v.turno}`}
           </p>
-        ) : (
-          <button type="button" className="botao self-start" disabled={pendente} onClick={() => confirmar(true)}>
-            👍 Confirmo que vi
-          </button>
-        ))}
+          <h3 className="mt-1 text-2xl leading-tight font-bold tracking-tight">{v.culto}</h3>
+          <p className="mt-2 text-lg font-semibold">
+            <span className="mr-2" aria-hidden="true">
+              {v.rotulo}
+            </span>
+            Você{v.nomeFuncao ? ` · ${v.nomeFuncao}` : ""}
+          </p>
+          <p className="apoio mt-1">
+            {v.evento && <SeloEvento />}
+            {v.escala}
+          </p>
+        </div>
+        {v.colegas.length > 0 && (
+          <div>
+            <p className="text-sm font-semibold text-suave">Com você</p>
+            <ul className="mt-1.5 flex flex-col gap-1">
+              {v.colegas.map((c, i) => (
+                <li key={i} className="flex items-center gap-2">
+                  <span className="w-6 text-center" aria-hidden="true">
+                    {c.rotulo}
+                  </span>
+                  <span className={c.nome === "a definir" ? "text-suave" : "font-medium"}>{c.nome}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
 
       {pedido ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-borda p-2.5 text-sm">
-          <span className="font-semibold">🔁 Pedido de troca enviado. Aguardando um líder.</span>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <span className="font-semibold">Pedido de troca enviado. Aguardando um líder.</span>
           <button className="botao-secundario" disabled={pendente} onClick={() => cancelar(pedido)}>
             Cancelar pedido
           </button>
         </div>
       ) : (
-        podeTroca &&
-        (aberto ? (
-          <form
-            className="flex flex-col gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              pedir(motivo, () => {
-                setAberto(false);
-                setMotivo("");
-              });
-            }}
-          >
-            <label className="rotulo">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          {v.confirmada ? (
+            <p className="flex items-center gap-4 text-[0.9375rem] font-semibold">
+              <span>✓ Você confirmou que viu</span>
+              <button type="button" className="botao-texto" disabled={pendente} onClick={() => confirmar(false)}>
+                Desfazer
+              </button>
+            </p>
+          ) : (
+            <button type="button" className="botao" disabled={pendente} onClick={() => confirmar(true)}>
+              <Icone nome="joinha" />
+              Confirmo que vi
+            </button>
+          )}
+          {podeTroca && !aberto && (
+            <button className="botao-secundario" onClick={() => setAberto(true)}>
+              Não vou poder
+            </button>
+          )}
+        </div>
+      )}
+
+      {!pedido && podeTroca && aberto && (
+        <form
+          className="flex max-w-xl flex-col gap-4 border-t border-borda pt-5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            pedir(motivo, () => {
+              setAberto(false);
+              setMotivo("");
+            });
+          }}
+        >
+          <label className="rotulo">
+            <span>
               Por que não vai poder? <span className="font-normal text-suave">(opcional)</span>
-              <span className="text-xs font-normal text-suave">
-                Se alguém que marcou &quot;Posso&quot; neste culto fizer a sua função, a troca acontece na hora. Se não, vai para os líderes.
-              </span>
-              <textarea
-                value={motivo}
-                onChange={(e) => setMotivo(e.target.value)}
-                maxLength={300}
-                rows={2}
-                className="campo campo-cresce [field-sizing:content]"
-                placeholder="Ex.: vou viajar no fim de semana"
-              />
-            </label>
-            <div className="flex flex-wrap gap-2">
-              <button type="submit" className="botao" disabled={pendente}>
-                Confirmar troca
-              </button>
-              <button type="button" className="botao-secundario" onClick={() => setAberto(false)}>
-                Voltar
-              </button>
-            </div>
-          </form>
-        ) : (
-          <button className="botao-secundario self-start" onClick={() => setAberto(true)}>
-            Não vou poder
-          </button>
-        ))
+            </span>
+            <textarea
+              value={motivo}
+              onChange={(e) => setMotivo(e.target.value)}
+              maxLength={300}
+              rows={2}
+              className="campo campo-cresce [field-sizing:content]"
+              placeholder="Ex.: vou viajar no fim de semana"
+            />
+          </label>
+          <p className="text-sm text-suave">
+            Se alguém que marcou &quot;Posso&quot; neste culto fizer a sua função, a troca acontece na hora. Se não, vai para os líderes.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <button type="submit" className="botao" disabled={pendente}>
+              Confirmar troca
+            </button>
+            <button type="button" className="botao-secundario" onClick={() => setAberto(false)}>
+              Voltar
+            </button>
+          </div>
+        </form>
       )}
     </article>
   );
@@ -412,32 +412,36 @@ function Disponibilidade({
     aoMudar(id, marcado, () => aplicar(!marcado));
   };
   return (
-    <article className="cartao flex flex-col gap-3">
-      <div>
-        <h3 className="leading-tight font-black">
-          {s.evento && <span className="mr-1.5 rounded-full bg-marca-solida px-2 py-0.5 align-middle text-[0.65rem] font-black tracking-wide text-white uppercase">Evento</span>}
+    <article>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6">
+        <h3 className="titulo-item">
+          {s.evento && <SeloEvento />}
           {s.titulo}
+          {s.quando && <span className="ml-2 font-medium text-suave">{s.quando}</span>}
         </h3>
-        {s.quando && <p className="text-sm text-suave">{s.quando}</p>}
-        <p className="text-xs font-semibold text-suave">
+        <p className="text-sm text-suave">
           {marcados.size} de {s.cultos.length} marcado{s.cultos.length === 1 ? "" : "s"}
         </p>
       </div>
-      <ul className="flex flex-col gap-2">
+      <ul className="lista mt-3 border-y border-borda">
         {s.cultos.map((c) => {
           const sim = marcados.has(c.id);
+          const culto = (
+            <span className="min-w-0">
+              <span className="block text-sm text-suave">
+                {c.quando}
+                {c.turno && ` · ${c.turno}`}
+              </span>
+              <span className={`block leading-snug font-semibold ${c.bloqueado ? "text-suave" : ""}`}>{c.titulo}</span>
+            </span>
+          );
           if (c.bloqueado)
             return (
-              <li key={c.id} className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-dashed border-borda px-3 py-2 opacity-70">
-                <span className="min-w-0">
-                  <span className="block text-xs font-bold tracking-wide text-suave uppercase">
-                    {c.quando}
-                    {c.turno && ` · ${c.turno}`}
-                  </span>
-                  <span className="block font-bold leading-tight">{c.titulo}</span>
-                </span>
-                <span className="shrink-0 text-right text-xs font-bold" title={c.bloqueado}>
-                  ⛔ Não posso
+              <li key={c.id} className="flex min-h-16 items-center justify-between gap-4 py-3">
+                {culto}
+                <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-suave" title={c.bloqueado}>
+                  <Icone nome="proibido" className="size-4" />
+                  Não posso
                 </span>
               </li>
             );
@@ -448,18 +452,12 @@ function Disponibilidade({
                 role="switch"
                 aria-checked={sim}
                 onClick={() => alternar(c.id)}
-                className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left transition ${
-                  sim ? "border-marca bg-marca-solida text-white" : "border-borda bg-superficie hover:border-marca"
-                }`}
+                className="flex min-h-16 w-full cursor-pointer items-center justify-between gap-4 py-3 text-left"
               >
-                <span className="min-w-0">
-                  <span className={`block text-xs font-bold tracking-wide uppercase ${sim ? "text-white/85" : "text-suave"}`}>
-                    {c.quando}
-                    {c.turno && ` · ${c.turno}`}
-                  </span>
-                  <span className="block font-bold leading-tight">{c.titulo}</span>
+                {culto}
+                <span className="opcao shrink-0" data-marcado={sim}>
+                  {sim ? "✓ Posso" : "Posso?"}
                 </span>
-                <span className="shrink-0 text-sm font-black">{sim ? "✓ Posso" : "Posso?"}</span>
               </button>
             </li>
           );

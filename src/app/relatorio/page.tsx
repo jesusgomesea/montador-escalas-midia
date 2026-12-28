@@ -8,6 +8,7 @@ import { pode } from "@/lib/auth/permissoes.ts";
 import { lerSemana, listarSemanas, listarVoluntarios } from "@/lib/dados/escala.ts";
 import { ddmm, hoje, somarDias } from "@/lib/escala/datas.ts";
 import { participacao } from "@/lib/escala/relatorio.ts";
+import { Icone } from "../icones";
 import { Topo } from "../topo";
 
 export const metadata: Metadata = { title: "Relatório · Mídia IBN Teresina" };
@@ -16,8 +17,8 @@ const PERIODOS = [30, 90, 180] as const;
 
 export default function PaginaRelatorio({ searchParams }: PageProps<"/relatorio">) {
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-4 sm:px-6 lg:px-10">
-      <Suspense fallback={<p className="text-sm text-suave">Montando o relatório…</p>}>
+    <main className="pagina">
+      <Suspense fallback={<p className="apoio py-10">Montando o relatório…</p>}>
         <Conteudo searchParams={searchParams} />
       </Suspense>
     </main>
@@ -46,28 +47,23 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/relatorio"
   return (
     <>
       <Topo usuario={u} />
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-black tracking-tight">Relatório de participação</h1>
-          <p className="text-sm text-suave">
+      <header className="cabecalho-pagina">
+        <div className="flex max-w-2xl flex-col gap-3">
+          <h1 className="titulo-pagina">Relatório de participação</h1>
+          <p className="apoio">
             Escalas publicadas e fechadas de {ddmm(de)} a {ddmm(dia)}. Ajuda a ver quem está servindo demais e quem está parado.
           </p>
         </div>
-        <nav aria-label="Período" className="flex gap-1 rounded-full border border-borda bg-superficie p-1">
+        <nav aria-label="Período" className="flex gap-6">
           {PERIODOS.map((p) => (
-            <Link
-              key={p}
-              href={`/relatorio?dias=${p}`}
-              aria-current={p === dias ? "page" : undefined}
-              className={`inline-flex min-h-9 items-center rounded-full px-3 text-sm font-bold transition ${p === dias ? "bg-marca-solida text-white" : "text-suave hover:text-marca"}`}
-            >
+            <Link key={p} href={`/relatorio?dias=${p}`} aria-current={p === dias ? "page" : undefined} className="aba">
               {p} dias
             </Link>
           ))}
         </nav>
-      </div>
+      </header>
 
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Resumo">
+      <section className="grid grid-cols-2 gap-x-8 gap-y-8 border-t border-borda py-10 md:grid-cols-4" aria-label="Resumo">
         <Numero valor={String(total)} rotulo="vagas preenchidas" />
         <Numero valor={String(ativos.filter((l) => l.escalas > 0).length)} rotulo={`de ${ativos.length} voluntários serviram`} />
         <Numero valor={media.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} rotulo="escalas por pessoa (média)" />
@@ -75,46 +71,48 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/relatorio"
       </section>
 
       {semServir.length > 0 && (
-        <p className="cartao text-sm">
-          <strong>Sem escala no período:</strong> {semServir.map((l) => l.nome).join(", ")}. Vale conversar: pode ser falta de disponibilidade ou de função cadastrada.
+        <p className="border-t border-borda py-6">
+          <strong>Sem escala no período:</strong> {semServir.map((l) => l.nome).join(", ")}.{" "}
+          <span className="text-suave">Vale conversar: pode ser falta de disponibilidade ou de função cadastrada.</span>
         </p>
       )}
 
-      <section className="cartao overflow-x-auto !p-0">
-        <table className="w-full min-w-[40rem] text-left text-sm">
+      <section className="overflow-x-auto border-t border-texto">
+        <table className="w-full min-w-[44rem] text-left text-[0.9375rem]">
           <caption className="sr-only">Participação por voluntário</caption>
-          <thead className="text-xs tracking-wide text-suave uppercase">
-            <tr className="border-b border-borda">
-              <th scope="col" className="px-4 py-3">Voluntário</th>
-              <th scope="col" className="px-4 py-3">Escalas</th>
-              <th scope="col" className="px-4 py-3">Funções</th>
-              <th scope="col" className="px-4 py-3">Disponível</th>
-              <th scope="col" className="px-4 py-3">Última · Próxima</th>
+          <thead className="text-sm text-suave">
+            <tr className="border-b border-borda [&>th]:py-3 [&>th]:pr-6 [&>th]:font-semibold">
+              <th scope="col">Voluntário</th>
+              <th scope="col">Escalas</th>
+              <th scope="col">Funções</th>
+              <th scope="col">Disponível</th>
+              <th scope="col">Última · Próxima</th>
             </tr>
           </thead>
           <tbody>
             {linhas.map((l) => (
-              <tr key={l.id} className={`border-b border-borda last:border-0 ${l.ativo ? "" : "opacity-50"}`}>
-                <th scope="row" className="px-4 py-3 font-bold">
+              <tr key={l.id} className={`border-b border-borda [&>*]:py-3.5 [&>*]:pr-6 ${l.ativo ? "" : "text-suave"}`}>
+                <th scope="row" className="font-semibold">
                   {l.nome}
-                  {!l.ativo && <span className="ml-2 text-xs font-semibold text-suave">(inativo)</span>}
+                  {!l.ativo && <span className="ml-2 text-sm font-medium text-suave">(inativo)</span>}
                   {l.naoPodeProximas > 0 && (
-                    <span className="ml-2 text-xs font-semibold text-suave" title="Datas futuras em que avisou que não pode">
-                      ⛔ {l.naoPodeProximas}
+                    <span className="ml-3 inline-flex items-center gap-1 align-middle text-sm font-medium text-suave" title="Datas futuras em que avisou que não pode">
+                      <Icone nome="proibido" className="size-4" />
+                      {l.naoPodeProximas}
                     </span>
                   )}
                 </th>
-                <td className="px-4 py-3">
-                  <div className="flex items-center gap-2">
-                    <span className="w-6 text-right font-black tabular-nums">{l.escalas}</span>
-                    <span className="h-2 w-28 overflow-hidden rounded-full bg-superficie" aria-hidden="true">
-                      <span className="block h-full rounded-full bg-marca-solida" style={{ width: `${(l.escalas / maximo) * 100}%` }} />
+                <td>
+                  <div className="flex items-center gap-3">
+                    <span className="w-5 text-right font-bold tabular-nums">{l.escalas}</span>
+                    <span className="h-1.5 w-28 bg-superficie" aria-hidden="true">
+                      <span className="block h-full bg-texto" style={{ width: `${(l.escalas / maximo) * 100}%` }} />
                     </span>
                   </div>
                 </td>
-                <td className="px-4 py-3">{l.porFuncao.length ? l.porFuncao.map((f) => `${f.rotulo} ${f.n}`).join("  ") : <span className="text-suave">—</span>}</td>
-                <td className="px-4 py-3 tabular-nums">{l.disponivel ? `${l.disponivel} culto${l.disponivel === 1 ? "" : "s"}` : <span className="text-suave">—</span>}</td>
-                <td className="px-4 py-3 tabular-nums">
+                <td className="whitespace-pre">{l.porFuncao.length ? l.porFuncao.map((f) => `${f.rotulo} ${f.n}`).join("   ") : <span className="text-suave">—</span>}</td>
+                <td className="tabular-nums">{l.disponivel ? `${l.disponivel} culto${l.disponivel === 1 ? "" : "s"}` : <span className="text-suave">—</span>}</td>
+                <td className="tabular-nums">
                   {l.ultima ? ddmm(l.ultima) : "—"} · {l.proxima ? <strong>{ddmm(l.proxima)}</strong> : "—"}
                 </td>
               </tr>
@@ -122,16 +120,16 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/relatorio"
           </tbody>
         </table>
       </section>
-      <p className="text-xs text-suave">Escalas em rascunho e semanas sem data de início não entram na contagem.</p>
+      <p className="pt-5 text-sm text-suave">Escalas em rascunho e semanas sem data de início não entram na contagem.</p>
     </>
   );
 }
 
 function Numero({ valor, rotulo, destaque }: { valor: string; rotulo: string; destaque?: boolean }) {
   return (
-    <div className="cartao !py-4">
-      <p className={`text-3xl font-black tabular-nums ${destaque ? "text-marca" : ""}`}>{valor}</p>
-      <p className="text-sm text-suave">{rotulo}</p>
+    <div>
+      <p className={`text-5xl leading-none font-bold tracking-tight tabular-nums ${destaque ? "text-marca" : ""}`}>{valor}</p>
+      <p className="apoio mt-3">{rotulo}</p>
     </div>
   );
 }

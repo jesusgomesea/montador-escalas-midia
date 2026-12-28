@@ -10,10 +10,10 @@ export const metadata: Metadata = { title: "Primeiro acesso · Mídia IBN Teresi
 
 export default function PaginaPrimeiroAcesso() {
   return (
-    <main className="flex flex-1 items-center justify-center p-4">
-      <div className="flex w-full max-w-sm flex-col items-center gap-6">
-        <Logo className="h-20 w-auto" />
-        <Suspense fallback={<p className="text-sm text-suave">Carregando…</p>}>
+    <main className="flex flex-1 items-center justify-center px-5">
+      <div className="flex w-full max-w-sm flex-col gap-12 py-16">
+        <Logo className="h-16 w-auto self-start" />
+        <Suspense fallback={<p className="apoio py-10">Carregando…</p>}>
           <Conteudo />
         </Suspense>
       </div>
@@ -26,9 +26,9 @@ async function Conteudo() {
   // Depois de usado (ou sem código configurado), a página simplesmente não existe.
   if ((await situacaoPrimeiroAcesso()) !== "disponivel") notFound();
   return (
-    <section className="cartao w-full">
-      <h1 className="text-2xl font-black tracking-tight">Primeiro acesso</h1>
-      <p className="mb-5 text-sm text-suave">Crie a conta de Admin do portal. Esta página some assim que a conta for criada.</p>
+    <section>
+      <h1 className="titulo-pagina !text-[2rem]">Primeiro acesso</h1>
+      <p className="apoio mt-2 mb-8">Crie a conta de Admin do portal. Esta página some assim que a conta for criada.</p>
       <FormularioPrimeiroAcesso />
     </section>
   );

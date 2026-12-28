@@ -1,12 +1,18 @@
 import type { StatusSemana } from "@/lib/escala/operacoes.ts";
 
+// Rascunho = contorno (falta terminar), Publicada = cheio (valendo), Fechada = apagado (histórico).
 const estilos: Record<StatusSemana, [string, string]> = {
-  rascunho: ["Rascunho", "border-borda opacity-80"],
-  publicada: ["Publicada", "border-marca text-marca"],
-  fechada: ["Fechada", "border-texto/40 opacity-60"],
+  rascunho: ["Rascunho", "border border-contorno"],
+  publicada: ["Publicada", "bg-texto"],
+  fechada: ["Fechada", "bg-borda"],
 };
 
 export function SeloStatus({ status }: { status: StatusSemana }) {
-  const [texto, classe] = estilos[status];
-  return <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-bold ${classe}`}>{texto}</span>;
+  const [texto, ponto] = estilos[status];
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-2 text-sm font-semibold ${status === "publicada" ? "" : "text-suave"}`}>
+      <span className={`size-2.5 rounded-full ${ponto}`} aria-hidden="true" />
+      {texto}
+    </span>
+  );
 }

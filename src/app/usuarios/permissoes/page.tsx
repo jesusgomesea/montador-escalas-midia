@@ -11,8 +11,8 @@ export const metadata: Metadata = { title: "Permissões · Mídia IBN Teresina" 
 
 export default function PaginaPermissoes() {
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-4 sm:px-6 lg:px-10">
-      <Suspense fallback={<p className="text-sm text-suave">Carregando…</p>}>
+    <main className="pagina">
+      <Suspense fallback={<p className="apoio py-10">Carregando…</p>}>
         <Conteudo />
       </Suspense>
     </main>
@@ -25,10 +25,12 @@ async function Conteudo() {
     return (
       <>
         <Topo usuario={u} />
-        <section className="cartao">
-          <h1 className="text-xl font-black">Sem acesso</h1>
-          <p className="text-sm text-suave">Só o Admin ajusta as permissões.</p>
-        </section>
+        <header className="cabecalho-pagina">
+          <div className="flex flex-col items-start gap-3">
+            <h1 className="titulo-pagina">Sem acesso</h1>
+            <p className="apoio">Só o Admin ajusta as permissões.</p>
+          </div>
+        </header>
       </>
     );
 
@@ -42,18 +44,18 @@ async function Conteudo() {
   return (
     <>
       <Topo usuario={u} />
-      <Link href="/usuarios" className="-my-2 inline-flex min-h-10 items-center self-start text-sm font-semibold text-suave hover:text-marca">
-        ← Usuários
-      </Link>
-      <div>
-        <h1 className="text-3xl font-black tracking-tight">Permissões dos papéis</h1>
-        <p className="text-sm text-suave">
-          O que o Líder e o Voluntário podem fazer. O Admin sempre pode tudo, e só ele gerencia contas. Vale na hora, sem a pessoa precisar entrar de novo.
-        </p>
-        <p className="mt-1 text-xs font-semibold text-suave">
-          {quando ? `Ajustado por ${arquivo!.atualizadoPor} em ${quando}.` : "Usando o padrão do portal."}
-        </p>
-      </div>
+      <header className="cabecalho-pagina">
+        <div className="flex max-w-2xl flex-col items-start gap-3">
+          <Link href="/usuarios" className="botao-texto">
+            ← Usuários
+          </Link>
+          <h1 className="titulo-pagina">Permissões dos papéis</h1>
+          <p className="apoio">
+            O que o Líder e o Voluntário podem fazer. O Admin sempre pode tudo, e só ele gerencia contas. Vale na hora, sem a pessoa precisar entrar de novo.
+          </p>
+          <p className="text-sm text-suave">{quando ? `Ajustado por ${arquivo!.atualizadoPor} em ${quando}.` : "Usando o padrão do portal."}</p>
+        </div>
+      </header>
       <TabelaPermissoes inicial={atual} ajustado={!!arquivo} />
     </>
   );

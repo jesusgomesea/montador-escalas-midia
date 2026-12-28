@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { usuarioAtual, type Sessao } from "@/lib/auth/servidor.ts";
 import { Landing } from "./landing";
-import { nomePapel, pode } from "@/lib/auth/permissoes.ts";
+import { pode } from "@/lib/auth/permissoes.ts";
 import { listarModelos, listarPedidos, listarSemanas, type ResumoSemana } from "@/lib/dados/escala.ts";
 import { ddmm, hoje, periodo, somarDias } from "@/lib/escala/datas.ts";
 import { NovaSemana } from "./nova-semana";
@@ -11,6 +11,8 @@ import { programacoesEntre } from "@/lib/dados/quadros-avisos.ts";
 import { ListaAvisos } from "./avisos";
 import { avisosNaoLidos } from "./avisos-dados";
 import { MinhaEscala } from "./minha-escala/conteudo";
+import { Icone } from "./icones";
+import { Secao } from "./secao";
 import { SeloStatus } from "./selo-status";
 import { Topo } from "./topo";
 
@@ -28,7 +30,7 @@ async function Painel() {
   // Quem não vê as escalas da equipe (o voluntário) vai direto para a própria escala.
   if (!pode(u, "escala", "ver")) redirect(u.voluntarioId ? "/minha-escala" : "/conta");
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-4 sm:px-6 lg:px-10">
+    <main className="pagina">
       <PainelLogado u={u} />
     </main>
   );
@@ -55,107 +57,89 @@ async function PainelLogado({ u }: { u: Sessao }) {
   const proximos = eventos.filter((e) => (e.fim ?? e.inicio ?? "9999") >= dia).sort((a, b) => (a.inicio ?? "").localeCompare(b.inicio ?? ""));
   const passados = eventos.filter((e) => !proximos.includes(e));
 
+  const itens = (lista: ResumoSemana[]) => lista.map((s) => <ItemEscala key={s.id} s={s} pedidos={pendentes.get(s.id) ?? 0} />);
+
   return (
     <>
       <Topo usuario={u} />
-      <div>
-        <h1 className="text-3xl font-black tracking-tight">Olá, {u.nome.split(" ")[0]}</h1>
-        <p className="text-sm text-suave">
-          {u.usuario} · {nomePapel[u.papel]} ·{" "}
-          <Link href="/conta" className="-my-2 inline-block py-2 font-semibold underline-offset-2 hover:text-marca hover:underline">
-            Minha conta
-          </Link>
-        </p>
-      </div>
+      <header className="cabecalho-pagina">
+        <h1 className="titulo-pagina">Olá, {u.nome.split(" ")[0]}</h1>
+        {pode(u, "escala", "editar") && <NovaSemana modelos={modelos.map((m) => ({ id: m.id, nome: m.nome }))} programacoes={programacoes} />}
+      </header>
 
       <ListaAvisos avisos={avisos} />
 
+      {proximos.length > 0 && (
+        <Secao titulo="Próximos eventos">
+          <div className="lista">{itens(proximos)}</div>
+        </Secao>
+      )}
+
+      <Secao titulo="Semanas">
+        {semanas.length === 0 && <p className="apoio">Nenhuma semana ainda. Crie a primeira acima.</p>}
+        {semanas.length > 0 && semanasAbertas.length === 0 && <p className="apoio">Todas as semanas estão fechadas. Crie a próxima acima.</p>}
+        <div className="lista">{itens(semanasAbertas)}</div>
+        {semanasFechadas.length > 0 && (
+          <details className={semanasAbertas.length ? "mt-2 border-t border-borda pt-3" : "mt-3"}>
+            <summary className="botao-texto">
+              {semanasFechadas.length} semana{semanasFechadas.length === 1 ? " fechada" : "s fechadas"}
+              <Icone nome="abre" className="seta-abre size-4" />
+            </summary>
+            <div className="lista mt-3">{itens(semanasFechadas)}</div>
+          </details>
+        )}
+      </Secao>
+
+      {passados.length > 0 && (
+        <Secao titulo="Eventos anteriores">
+          <div className="lista">{itens(passados)}</div>
+        </Secao>
+      )}
+
       {/* Admin/Líder que também serve: vê a própria escala igual aos voluntários. */}
       {u.voluntarioId && pode(u, "pessoal", "ver") ? (
-        <section className="flex flex-col gap-4 rounded-3xl border border-borda p-3 sm:p-4" aria-label="Sua escala como voluntário">
-          <h2 className="text-xl font-black">🙋 Sua escala</h2>
+        <div className="mt-10" role="region" aria-label="Sua escala como voluntário">
+          <h2 className="titulo-pagina pb-8 !text-[2rem]">Sua escala</h2>
           <MinhaEscala u={u} eu={u.voluntarioId} />
-        </section>
+        </div>
       ) : (
         pode(u, "usuario", "editar") && (
-          <p className="text-sm text-suave">
+          <p className="apoio border-t border-borda pt-8">
             Você também serve nas escalas?{" "}
-            <Link href="/usuarios" className="-my-2 inline-block py-2 font-semibold text-marca underline-offset-2 hover:underline">
+            <Link href="/usuarios" className="link text-texto">
               Ligue sua conta ao seu nome em Usuários
             </Link>{" "}
             para ver sua escala aqui.
           </p>
         )
       )}
-
-      {pode(u, "escala", "editar") && <NovaSemana modelos={modelos.map((m) => ({ id: m.id, nome: m.nome }))} programacoes={programacoes} />}
-
-      {proximos.length > 0 && (
-        <section className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          <h2 className="col-span-full text-lg font-black">Próximos eventos</h2>
-          {proximos.map((s) => (
-            <ItemEscala key={s.id} s={s} pedidos={pendentes.get(s.id) ?? 0} />
-          ))}
-        </section>
-      )}
-
-      <section className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-        <h2 className="col-span-full text-lg font-black">Semanas</h2>
-        {semanas.length === 0 && <p className="text-sm text-suave">Nenhuma semana ainda. Crie a primeira acima.</p>}
-        {semanas.length > 0 && semanasAbertas.length === 0 && <p className="text-sm text-suave">Todas as semanas estão fechadas. Crie a próxima acima.</p>}
-        {semanasAbertas.map((s) => (
-          <ItemEscala key={s.id} s={s} pedidos={pendentes.get(s.id) ?? 0} />
-        ))}
-        {semanasFechadas.length > 0 && (
-          <details className="group col-span-full">
-            <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-2 text-sm font-bold text-suave hover:text-marca">
-              <span className="transition group-open:rotate-90" aria-hidden="true">▸</span>
-              {semanasFechadas.length} semana{semanasFechadas.length === 1 ? " fechada" : "s fechadas"}
-            </summary>
-            <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {semanasFechadas.map((s) => (
-                <ItemEscala key={s.id} s={s} pedidos={pendentes.get(s.id) ?? 0} />
-              ))}
-            </div>
-          </details>
-        )}
-      </section>
-
-      {passados.length > 0 && (
-        <section className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          <h2 className="col-span-full text-lg font-black">Eventos anteriores</h2>
-          {passados.map((s) => (
-            <ItemEscala key={s.id} s={s} pedidos={pendentes.get(s.id) ?? 0} />
-          ))}
-        </section>
-      )}
     </>
   );
 }
 
+/** Uma escala por linha: quando, o que é, o que falta e em que pé está. */
 function ItemEscala({ s, pedidos }: { s: ResumoSemana; pedidos: number }) {
   const evento = s.tipo === "evento";
   const quando = evento && s.inicio ? periodo(s.inicio, s.fim) : s.inicio ? `${ddmm(s.inicio)} a ${ddmm(somarDias(s.inicio, 6))}` : null;
+  const faltam = s.status === "publicada" ? s.vagas - s.preenchidas : 0;
   return (
-    <Link href={`/semanas/${s.id}`} className="cartao flex items-center justify-between gap-3 transition hover:border-marca">
+    <Link href={`/semanas/${s.id}`} className="group grid grid-cols-[1fr_auto] items-baseline gap-x-6 gap-y-1 py-5 first:pt-0 sm:grid-cols-[9.5rem_1fr_auto]">
+      <p className="titulo-item col-span-2 tabular-nums sm:col-span-1">{quando ?? "Sem data"}</p>
       <div className="min-w-0">
-        <p className="truncate font-bold">
-          {evento && <span className="mr-2 rounded-full bg-marca-solida px-2 py-0.5 align-middle text-[0.65rem] font-black tracking-wide text-white uppercase">Evento</span>}
-          {s.titulo}
-        </p>
-        <p className="truncate text-sm text-suave">
-          {[quando, s.referencia, `${s.cultos} ${evento ? "programaç" + (s.cultos === 1 ? "ão" : "ões") : "culto" + (s.cultos === 1 ? "" : "s")}`, `${s.preenchidas}/${s.vagas} vagas`]
+        <p className="font-semibold underline-offset-4 group-hover:underline">{s.titulo}</p>
+        <p className="apoio">
+          {[s.referencia, `${s.cultos} ${evento ? "programaç" + (s.cultos === 1 ? "ão" : "ões") : "culto" + (s.cultos === 1 ? "" : "s")}`, `${s.preenchidas}/${s.vagas} vagas`]
             .filter(Boolean)
             .join(" · ")}
         </p>
-        {s.status === "publicada" && s.preenchidas < s.vagas && (
-          <p className="text-sm font-bold text-marca">
-            ⚠ {s.vagas - s.preenchidas} vaga{s.vagas - s.preenchidas === 1 ? "" : "s"} sem ninguém
+        {faltam > 0 && (
+          <p className="text-[0.9375rem] font-semibold text-marca">
+            {faltam} vaga{faltam === 1 ? "" : "s"} sem ninguém
           </p>
         )}
         {pedidos > 0 && (
-          <p className="text-sm font-bold text-marca">
-            🔁 {pedidos} pedido{pedidos === 1 ? "" : "s"} de troca
+          <p className="text-[0.9375rem] font-semibold text-marca">
+            {pedidos} pedido{pedidos === 1 ? "" : "s"} de troca
           </p>
         )}
       </div>

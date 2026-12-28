@@ -11,8 +11,8 @@ import { Editor, type Permissoes } from "./editor";
 
 export default function PaginaSemana({ params }: PageProps<"/semanas/[id]">) {
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-4 sm:px-6 lg:px-10">
-      <Suspense fallback={<p className="text-sm opacity-60">Carregando semana…</p>}>
+    <main className="pagina">
+      <Suspense fallback={<p className="apoio py-10">Carregando semana…</p>}>
         <Conteudo params={params} />
       </Suspense>
     </main>
@@ -51,7 +51,7 @@ async function Conteudo({ params }: { params: PageProps<"/semanas/[id]">["params
   return (
     <>
       <Topo usuario={u} />
-      <Link href="/" className="-my-2 inline-flex min-h-10 items-center self-start text-sm font-semibold text-suave hover:text-marca">
+      <Link href="/" className="botao-texto mt-8 self-start">
         ← Semanas
       </Link>
       <Editor

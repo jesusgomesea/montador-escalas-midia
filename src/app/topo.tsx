@@ -2,12 +2,13 @@ import Link from "next/link";
 import { nomePapel, pode } from "@/lib/auth/permissoes.ts";
 import type { Sessao } from "@/lib/auth/servidor.ts";
 import { avisosNaoLidos } from "./avisos-dados";
+import { Icone } from "./icones";
 import { sair } from "./login/actions";
 import { Logo } from "./logo";
-import { BotaoTema } from "./tema";
+import { MenuConta, Secoes } from "./navegacao";
 
-/** Barra do topo (cromo): logo, navegação, quem está logado, tema e sair.
- *  No celular a navegação desce para uma segunda linha dentro da própria barra. */
+/** Barra do topo: logo, seções do dia a dia, avisos novos e o menu da conta.
+ *  Contas e tema ficam no menu da pessoa. No celular as seções descem para uma segunda linha. */
 export async function Topo({ usuario }: { usuario: Sessao }) {
   const avisos = (await avisosNaoLidos(usuario)).length;
   const temMinha = !!usuario.voluntarioId && pode(usuario, "pessoal", "ver");
@@ -15,53 +16,32 @@ export async function Topo({ usuario }: { usuario: Sessao }) {
   const links = [
     { href: "/", texto: "Semanas", mostrar: veEscalas },
     { href: "/minha-escala", texto: "Minha escala", mostrar: temMinha },
+    { href: "/gerenciador-avisos", texto: "Avisos", mostrar: pode(usuario, "escala", "editar") },
     { href: "/voluntarios", texto: "Voluntários", mostrar: pode(usuario, "voluntario", "ver") },
     { href: "/relatorio", texto: "Relatório", mostrar: veEscalas },
-    { href: "/gerenciador-avisos", texto: "Avisos", mostrar: pode(usuario, "escala", "editar") },
+  ].filter((l) => l.mostrar);
+  const conta = [
+    { href: "/conta", texto: "Minha conta", mostrar: true },
     { href: "/usuarios", texto: "Usuários", mostrar: pode(usuario, "usuario", "ver") },
   ].filter((l) => l.mostrar);
+  const rotuloAvisos = `${avisos} aviso${avisos === 1 ? "" : "s"} novo${avisos === 1 ? "" : "s"}`;
 
   return (
-    <header className="cromo sticky top-3 z-20 flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 sm:px-4">
-      <Link href={veEscalas ? "/" : "/minha-escala"} aria-label="Início" className="shrink-0">
-        <Logo className="h-9 w-auto sm:h-11" />
-      </Link>
-      {/* No celular desce para a 2ª linha; em telas muito estreitas rola de lado em vez de alargar a página. */}
-      <nav aria-label="Seções" className="order-last -mx-1 flex w-full gap-0.5 overflow-x-auto [scrollbar-width:none] sm:order-none sm:mx-0 sm:w-auto">
-        {links.map((l) => (
-          <Link
-            key={l.href}
-            href={l.href}
-            className="inline-flex min-h-10 shrink-0 items-center rounded-full px-2 text-[0.8125rem] font-bold text-suave transition hover:bg-superficie hover:text-marca min-[360px]:px-2.5 min-[360px]:text-sm sm:px-3"
-          >
-            {l.texto}
-          </Link>
-        ))}
-      </nav>
-      <div className="ml-auto flex min-w-0 items-center gap-2">
-        <Link href="/conta" title="Minha conta (trocar senha)" className="hidden min-w-0 rounded-xl px-2 py-0.5 text-right transition hover:bg-superficie md:block">
-          <p className="truncate text-sm font-bold leading-tight">{usuario.nome.split(" ")[0]}</p>
-          <p className="truncate text-xs text-suave">{nomePapel[usuario.papel]}</p>
+    <header className="sticky top-0 z-20 border-b border-borda bg-fundo">
+      <div className="flex flex-wrap items-center gap-x-6 sm:gap-x-10">
+        <Link href={veEscalas ? "/" : "/minha-escala"} aria-label="Início" className="shrink-0 py-3">
+          <Logo className="h-9 w-auto sm:h-10" />
         </Link>
-        {avisos > 0 && (
-          <Link
-            href="/#avisos"
-            title={`${avisos} aviso${avisos === 1 ? "" : "s"} novo${avisos === 1 ? "" : "s"}`}
-            aria-label={`${avisos} aviso${avisos === 1 ? "" : "s"} novo${avisos === 1 ? "" : "s"}`}
-            className="relative inline-flex size-10 shrink-0 items-center justify-center rounded-full text-lg transition hover:bg-superficie"
-          >
-            <span aria-hidden="true">🔔</span>
-            <span className="absolute -top-0.5 -right-0.5 min-w-5 rounded-full bg-marca-solida px-1 text-center text-[0.7rem] leading-5 font-black text-white">
-              {avisos > 9 ? "9+" : avisos}
-            </span>
-          </Link>
-        )}
-        <BotaoTema />
-        <form action={sair}>
-          <button type="submit" className="botao-secundario">
-            Sair
-          </button>
-        </form>
+        <Secoes links={links.map(({ href, texto }) => ({ href, texto }))} />
+        <div className="ml-auto flex items-center gap-4">
+          {avisos > 0 && (
+            <Link href="/#avisos" title={rotuloAvisos} aria-label={rotuloAvisos} className="inline-flex min-h-11 items-center gap-1 px-1 font-semibold text-marca">
+              <Icone nome="sino" />
+              <span className="text-sm tabular-nums">{avisos > 9 ? "9+" : avisos}</span>
+            </Link>
+          )}
+          <MenuConta nome={usuario.nome.split(" ")[0]} papel={nomePapel[usuario.papel]} links={conta.map(({ href, texto }) => ({ href, texto }))} sair={sair} />
+        </div>
       </div>
     </header>
   );

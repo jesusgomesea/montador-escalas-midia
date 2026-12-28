@@ -2,6 +2,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { nomePapel, PAPEIS, resumoPapel, type Papel } from "@/lib/auth/permissoes.ts";
 import type { UsuarioPublico } from "@/lib/dados/usuarios.ts";
+import { Alerta, Secao } from "../secao";
 import { alterarConta, criarConta, sugerir } from "./actions";
 
 type Aviso = { texto: string; erro?: boolean } | null;
@@ -30,45 +31,27 @@ export function Gerenciar({ inicial, eu, souAdmin, voluntarios }: { inicial: Usu
   const nomeVoluntario = new Map(voluntarios.map((v) => [v.id, v.nome]));
 
   return (
-    <div className={`flex flex-col gap-5 ${pendente ? "cursor-progress" : ""}`}>
-      {aviso && (
-        <div
-          role="alert"
-          className={`flex items-start justify-between gap-3 rounded-xl border p-3 text-sm font-semibold ${
-            aviso.erro ? "border-marca bg-fundo text-marca" : "border-borda bg-superficie"
-          }`}
-        >
-          <span>{aviso.texto}</span>
-          <button className="shrink-0 opacity-60 hover:opacity-100" onClick={() => setAviso(null)} aria-label="Fechar aviso">
-            ✕
-          </button>
-        </div>
-      )}
+    <div className={pendente ? "cursor-progress" : ""}>
+      {aviso && <Alerta texto={aviso.texto} erro={aviso.erro} aoFechar={() => setAviso(null)} />}
 
       <NovaConta pendente={pendente} papeis={souAdmin ? PAPEIS : PAPEIS.filter((p) => p !== "admin")} livres={livres} aoCriar={(dados, limpar) => executar(() => criarConta(dados), limpar)} />
 
-      <section className="flex flex-col gap-3">
-        <div className="flex items-baseline justify-between">
-          <h2 className="text-lg font-black">Contas</h2>
-          <span className="text-sm text-suave">
-            {ativos} ativa{ativos === 1 ? "" : "s"} de {usuarios.length}
-          </span>
+      <Secao larga titulo="Contas" apoio={`${ativos} ativa${ativos === 1 ? "" : "s"} de ${usuarios.length}`}>
+        <div className="lista">
+          {usuarios.map((u) => (
+            <LinhaConta
+              key={u.usuario}
+              conta={u}
+              souEu={u.usuario === eu}
+              souAdmin={souAdmin}
+              pendente={pendente}
+              livres={livres}
+              nomeVoluntario={u.voluntarioId ? nomeVoluntario.get(u.voluntarioId) : undefined}
+              alterar={(m) => executar(() => alterarConta(u.usuario, m))}
+            />
+          ))}
         </div>
-        <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
-        {usuarios.map((u) => (
-          <LinhaConta
-            key={u.usuario}
-            conta={u}
-            souEu={u.usuario === eu}
-            souAdmin={souAdmin}
-            pendente={pendente}
-            livres={livres}
-            nomeVoluntario={u.voluntarioId ? nomeVoluntario.get(u.voluntarioId) : undefined}
-            alterar={(m) => executar(() => alterarConta(u.usuario, m))}
-          />
-        ))}
-        </div>
-      </section>
+      </Secao>
     </div>
   );
 }
@@ -112,14 +95,15 @@ function NovaConta({
 
   if (!aberto)
     return (
-      <button className="botao self-start" onClick={() => setAberto(true)}>
+      <button className="botao mb-10" onClick={() => setAberto(true)}>
         + Nova conta
       </button>
     );
 
   return (
+    <Secao titulo="Nova conta">
     <form
-      className="cartao flex flex-col gap-3"
+      className="flex max-w-2xl flex-col gap-6"
       onSubmit={(e) => {
         e.preventDefault();
         if (papel === "voluntario" && !voluntarioId) return setErro("Escolha de qual voluntário é esta conta.");
@@ -128,8 +112,7 @@ function NovaConta({
         aoCriar({ nome, usuario: usuario.trim().toLowerCase(), papel, senha, ...(voluntarioId ? { voluntarioId } : {}) }, limpar);
       }}
     >
-      <h2 className="text-lg font-black">Nova conta</h2>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
         <label className="rotulo">
           Papel
           <select value={papel} onChange={(e) => setPapel(e.target.value as Papel)} className="campo">
@@ -139,10 +122,10 @@ function NovaConta({
               </option>
             ))}
           </select>
-          <span className="text-xs font-normal text-suave">{resumoPapel[papel]}</span>
+          <span className="text-sm font-normal text-suave">{resumoPapel[papel]}</span>
         </label>
         <label className="rotulo">
-          Voluntário {papel === "voluntario" ? "" : <span className="font-normal text-suave">(opcional, se também serve)</span>}
+          <span>Voluntário {papel === "voluntario" ? "" : <span className="font-normal text-suave">(opcional, se também serve)</span>}</span>
           <select
             value={voluntarioId}
             onChange={(e) => {
@@ -160,7 +143,7 @@ function NovaConta({
               </option>
             ))}
           </select>
-          <span className="text-xs font-normal text-suave">
+          <span className="text-sm font-normal text-suave">
             {livres.length ? "A pessoa verá a própria escala e poderá marcar quando pode servir." : "Todos os voluntários já têm conta (ou não há cadastro)."}
           </span>
         </label>
@@ -181,15 +164,17 @@ function NovaConta({
             autoComplete="off"
             className="campo"
           />
-          <span className="text-xs font-normal text-suave">Deixe vazio para usar a sugestão.</span>
+          <span className="text-sm font-normal text-suave">Deixe vazio para usar a sugestão.</span>
         </label>
       </div>
       <label className="rotulo">
-        Senha inicial <span className="font-normal text-suave">(mín. 8 caracteres — passe para a pessoa)</span>
+        <span>
+          Senha inicial <span className="font-normal text-suave">(mín. 8 caracteres — passe para a pessoa)</span>
+        </span>
         <input type="text" value={senha} onChange={(e) => setSenha(e.target.value)} required minLength={8} autoComplete="off" spellCheck={false} className="campo" />
       </label>
       {erro && <p className="text-sm font-semibold text-marca">{erro}</p>}
-      <div className="flex gap-2">
+      <div className="flex gap-3">
         <button type="submit" className="botao" disabled={pendente || !nome.trim()}>
           {pendente ? "Criando…" : "Criar conta"}
         </button>
@@ -198,6 +183,7 @@ function NovaConta({
         </button>
       </div>
     </form>
+    </Secao>
   );
 }
 
@@ -225,24 +211,24 @@ function LinhaConta({
   const papelTravado = travada || (!souAdmin && souEu);
 
   return (
-    <article className={`cartao flex flex-col gap-3 ${conta.ativo ? "" : "opacity-70"}`}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <article className="flex flex-col gap-4 py-5 first:pt-0">
+      <div className="grid grid-cols-1 items-center gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-[1fr_13rem_9rem_16rem]">
         <div className="min-w-0">
-          <p className="truncate font-bold">
-            {conta.nome} {souEu && <span className="text-sm font-semibold text-suave">(você)</span>}
+          <p className={`titulo-item truncate ${conta.ativo ? "" : "text-suave"}`}>
+            {conta.nome} {souEu && <span className="text-sm font-medium text-suave">(você)</span>}
           </p>
-          <p className="truncate text-sm text-suave">
+          <p className="apoio truncate">
             {conta.usuario}
-            {!conta.ativo && <span className="ml-2 font-bold text-marca">Bloqueada</span>}
+            {!conta.ativo && <span className="ml-2 font-semibold text-marca">Bloqueada</span>}
           </p>
         </div>
-        <label className="flex w-full flex-wrap items-center gap-2 text-sm">
-          <span className="text-suave">Voluntário:</span>
+        <label className="flex min-w-0 flex-col gap-1 text-sm">
+          <span className="text-suave">Voluntário</span>
           <select
             value={conta.voluntarioId ?? ""}
             disabled={pendente || travada}
             aria-label={`Voluntário ligado a ${conta.nome}`}
-            className="campo !min-h-9 min-w-0 flex-1 !py-1 text-sm"
+            className="campo w-full min-w-0"
             onChange={(e) => alterar({ voluntarioId: e.target.value || null })}
           >
             <option value="">{conta.papel === "voluntario" ? "— escolha —" : "Não serve na escala"}</option>
@@ -254,12 +240,13 @@ function LinhaConta({
             ))}
           </select>
         </label>
-        <div className="flex flex-wrap items-center gap-2">
+        <label className="flex min-w-0 flex-col gap-1 text-sm">
+          <span className="text-suave">Papel</span>
           <select
             value={conta.papel}
             disabled={pendente || papelTravado}
             aria-label={`Papel de ${conta.nome}`}
-            className="campo !min-h-9 !py-1 text-sm"
+            className="campo w-full"
             onChange={(e) => {
               const novo = e.target.value as Papel;
               if (confirm(`Mudar ${conta.nome} para ${nomePapel[novo]}? A pessoa precisará entrar de novo.`)) alterar({ papel: novo });
@@ -272,12 +259,14 @@ function LinhaConta({
               </option>
             ))}
           </select>
-          <button className="botao-secundario" disabled={pendente || travada} onClick={() => setTrocandoSenha((v) => !v)}>
+        </label>
+        <div className="flex flex-wrap items-center gap-x-5 sm:justify-end lg:self-end">
+          <button className="botao-texto" disabled={pendente || travada} onClick={() => setTrocandoSenha((v) => !v)}>
             Trocar senha
           </button>
           {!souEu && !travada && (
             <button
-              className="botao-secundario"
+              className="botao-texto"
               disabled={pendente}
               onClick={() => {
                 if (!conta.ativo) alterar({ ativo: true });
@@ -291,7 +280,7 @@ function LinhaConta({
       </div>
       {trocandoSenha && (
         <form
-          className="flex flex-wrap gap-2"
+          className="flex max-w-2xl flex-wrap gap-3"
           onSubmit={(e) => {
             e.preventDefault();
             if (senha.length < 8) return;
