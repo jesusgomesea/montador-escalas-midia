@@ -79,7 +79,7 @@ Roteiro do voluntário: em Voluntários, cadastre a pessoa → em Usuários, "+ 
 
 ## Evolução 5: aba POPs (28/12/2026)
 - **POPs** (`/pops`): os procedimentos do ministério, sempre na versão que está valendo. Todos com conta leem; o Admin publica, atualiza e remove (dá para liberar ao Líder em Permissões).
-- PDF abre no navegador; PowerPoint é baixado. Até 4 MB (limite do Netlify para envio). O nome do arquivo já preenche código, título e versão.
+- PDF é lido dentro do portal (`/pops/<id>`, leitor com pdf.js: rolagem, zoom e página atual); PowerPoint é baixado. Até 4 MB (limite do Netlify para envio). O nome do arquivo já preenche código, título e versão.
 - Guardado no Blobs: ficha em `pops/<id>`, arquivo em `pops-arquivos/<id>/<arquivoId>`. Atualizar apaga o arquivo anterior.
 - Permissão nova não nasce escondida: ajuste salvo antes de o recurso existir usa o padrão nele (`completarConfig`).
 

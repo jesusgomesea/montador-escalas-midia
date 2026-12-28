@@ -73,9 +73,10 @@ export async function removerPop(id: string): Promise<void> {
   await apagar(chaveArquivo(id, r.dados.arquivoId));
 }
 
-export async function abrirPop(id: string): Promise<{ pop: Pop; conteudo: ArrayBuffer } | null> {
-  if (!idValido(id)) return null;
-  const r = await ler<Pop>(chave(id));
-  const conteudo = r && (await lerArquivo(chaveArquivo(id, r.dados.arquivoId)));
-  return r && conteudo ? { pop: r.dados, conteudo } : null;
+export async function lerPop(id: string): Promise<Pop | null> {
+  return idValido(id) ? ((await ler<Pop>(chave(id)))?.dados ?? null) : null;
+}
+
+export async function conteudoDoPop(p: Pop): Promise<ArrayBuffer | null> {
+  return lerArquivo(chaveArquivo(p.id, p.arquivoId));
 }

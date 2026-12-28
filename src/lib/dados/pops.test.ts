@@ -8,7 +8,7 @@ import { pode, permissoesDe } from "../auth/permissoes.ts";
 import { lerNomeArquivo } from "../pops.ts";
 import { chaves, gravar } from "./armazem.ts";
 import { lerConfigPermissoes, salvarConfigPermissoes } from "./permissoes.ts";
-import { abrirPop, atualizarPop, criarPop, listarPops, removerPop } from "./pops.ts";
+import { atualizarPop, conteudoDoPop, criarPop, lerPop, listarPops, removerPop } from "./pops.ts";
 
 let pasta = "";
 let servidor: Awaited<ReturnType<typeof iniciarBlobsLocal>>;
@@ -39,7 +39,7 @@ test("POP: publica, abre igual ao enviado, troca o arquivo e remove sem deixar s
   const p = await criarPop(ficha(" Uso do portal ", "pop-mid-002"), { nome: "a.pdf", conteudo: original }, "Helena");
   await criarPop(ficha("Som", "POP-MID-001"), { nome: "b.pptx", conteudo: bytes("PK\x03\x04") }, "Helena");
   assert.deepEqual((await listarPops()).map((x) => x.codigo), ["POP-MID-001", "POP-MID-002"]);
-  assert.deepEqual(Buffer.from((await abrirPop(p.id))!.conteudo), Buffer.from(original));
+  assert.deepEqual(Buffer.from((await conteudoDoPop((await lerPop(p.id))!))!), Buffer.from(original));
 
   // Só a ficha: o arquivo continua o mesmo.
   assert.equal((await atualizarPop(p.id, ficha("Portal"), null, "Helena")).arquivoId, p.arquivoId);
@@ -48,7 +48,7 @@ test("POP: publica, abre igual ao enviado, troca o arquivo e remove sem deixar s
   assert.equal((await chaves(`pops-arquivos/${p.id}/`)).length, 1);
 
   await removerPop(p.id);
-  assert.equal(await abrirPop(p.id), null);
+  assert.equal(await lerPop(p.id), null);
   assert.equal((await chaves(`pops-arquivos/${p.id}/`)).length, 0);
   assert.equal((await listarPops()).length, 1);
 });
@@ -60,7 +60,7 @@ test("POP: recusa outro tipo, extensão trocada, arquivo grande, sem título e i
   await assert.rejects(criarPop(ficha("X"), { nome: "a.pdf", conteudo: bytes("%PDF-", 4 * 1024 * 1024 + 1) }, "x"), /4 MB/);
   await assert.rejects(criarPop(ficha("  "), { nome: "a.pdf", conteudo: bytes("%PDF-") }, "x"), /título/);
   await assert.rejects(atualizarPop("../usuarios/x", ficha("X"), null, "x"), /não existe/);
-  assert.equal(await abrirPop("../usuarios/x"), null);
+  assert.equal(await lerPop("../usuarios/x"), null);
   assert.equal((await chaves("pops")).length, antes);
 });
 

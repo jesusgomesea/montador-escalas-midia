@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import type { Pop } from "@/lib/dados/pops.ts";
 import { lerNomeArquivo, nomeTipo, TAMANHO_MAXIMO, tamanhoLegivel } from "@/lib/pops.ts";
@@ -37,7 +38,7 @@ export function ListaPops({ inicial, publica, remove }: { inicial: Pop[]; public
         </button>
       )}
       {publica && aberto === "novo" && (
-        <Secao titulo="Novo POP" apoio="Em PDF, abre direto no celular. PowerPoint também serve, mas a pessoa precisa baixar.">
+        <Secao titulo="Novo POP" apoio="Em PDF, todos leem aqui mesmo no portal. PowerPoint também serve, mas a pessoa precisa baixar.">
           <Formulario pendente={pendente} aoFechar={() => setAberto(null)} aoEnviar={(f) => executar(() => publicarPop(f), "POP publicado.")} />
         </Secao>
       )}
@@ -59,9 +60,15 @@ export function ListaPops({ inicial, publica, remove }: { inicial: Pop[]; public
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-                    <a href={`/pops/${p.id}/arquivo`} target={p.tipo === "pdf" ? "_blank" : undefined} className="botao-secundario" aria-label={`${p.tipo === "pdf" ? "Abrir" : "Baixar"} ${p.titulo}`}>
-                      {p.tipo === "pdf" ? "Abrir" : "Baixar"}
-                    </a>
+                    {p.tipo === "pdf" ? (
+                      <Link href={`/pops/${p.id}`} className="botao-secundario" aria-label={`Ler ${p.titulo}`}>
+                        Ler
+                      </Link>
+                    ) : (
+                      <a href={`/pops/${p.id}/arquivo`} className="botao-secundario" aria-label={`Baixar ${p.titulo}`}>
+                        Baixar
+                      </a>
+                    )}
                     {publica && aberto !== p.id && (
                       <button className="botao-texto" disabled={pendente} onClick={() => setAberto(p.id)} aria-label={`Atualizar ${p.titulo}`}>
                         Atualizar
@@ -106,9 +113,9 @@ function Formulario({ pop, pendente, aoFechar, aoEnviar }: { pop?: Pop; pendente
     if (!/\.(pdf|pptx)$/i.test(arquivo.name)) return setErro("Envie um arquivo em PDF ou PowerPoint (.pptx).");
     if (arquivo.size > TAMANHO_MAXIMO) return setErro(`O arquivo tem ${tamanhoLegivel(arquivo.size)} e o limite é 4 MB. Salve em PDF ou diminua as imagens.`);
     setErro("");
-    // Preenche pelo nome do arquivo sem apagar o que já foi escrito; a versão do nome vale mais.
+    // Preenche pelo nome do arquivo sem apagar o título já escrito; o código e a versão do nome valem mais.
     const lido = lerNomeArquivo(arquivo.name);
-    setFicha((f) => ({ ...f, codigo: f.codigo || lido.codigo, titulo: f.titulo || lido.titulo, versao: lido.versao || f.versao }));
+    setFicha((f) => ({ ...f, codigo: lido.codigo || f.codigo, titulo: f.titulo || lido.titulo, versao: lido.versao || f.versao }));
   }
 
   return (
