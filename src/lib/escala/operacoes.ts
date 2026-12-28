@@ -1,6 +1,7 @@
 // Tudo o que se pode fazer numa semana, como funções puras: recebem a semana e devolvem
 // a semana alterada (+ trocas a registrar). O servidor aplica, salva com o ETag e pronto.
 import {
+  aprende,
   faz,
   removerPessoa,
   resortearVaga,
@@ -40,6 +41,7 @@ export type Operacao =
   | { tipo: "disponivelTodos"; cultoId: string; marcado: boolean }
   | { tipo: "marcarHabituais" } // marca, em todos os cultos, quem costuma servir naquele dia da semana
   | { tipo: "definirVaga"; cultoId: string; vagaId: string; pessoaId: string | null }
+  | { tipo: "definirAprendiz"; cultoId: string; vagaId: string; pessoaId: string | null } // quem acompanha a vaga em treinamento
   | { tipo: "travar"; cultoId: string; vagaId: string; travada: boolean }
   | { tipo: "sortear" }
   | { tipo: "resortear"; cultoId: string; vagaId: string }
@@ -61,6 +63,7 @@ export const permissaoDe: Record<Operacao["tipo"], Acao<"escala">> = {
   disponivelTodos: "editar",
   marcarHabituais: "editar",
   definirVaga: "editar",
+  definirAprendiz: "editar",
   travar: "editar",
   sortear: "sortear",
   resortear: "sortear",
@@ -150,6 +153,14 @@ function vaga(c: Culto, id: string) {
   return v;
 }
 
+/** Quem treina nunca fica sozinho nem aparece duas vezes no culto: sem titular na vaga, sai o aprendiz. */
+function conferirAprendizes(s: Semana) {
+  for (const c of s.cultos) {
+    const titulares = new Set(c.vagas.map((v) => v.pessoaId));
+    for (const v of c.vagas) if (v.aprendizId && (!v.pessoaId || titulares.has(v.aprendizId))) delete v.aprendizId;
+  }
+}
+
 /**
  * Troca automática pedida pelo voluntário: só acontece se houver um substituto entre os
  * marcados como disponíveis naquele culto e que faça a função da vaga. Senão, devolve null
@@ -234,6 +245,7 @@ export function aplicarOperacao(
       v.rotulo = novo.rotulo;
       if (novo.funcaoId) v.funcaoId = novo.funcaoId;
       else delete v.funcaoId;
+      delete v.aprendizId; // o treinamento era da função anterior
       break;
     }
     case "removerVaga": {
@@ -276,12 +288,27 @@ export function aplicarOperacao(
     case "definirVaga": {
       const c = culto(s, op.cultoId);
       const v = vaga(c, op.vagaId);
-      if (op.pessoaId && c.vagas.some((x) => x !== v && x.pessoaId === op.pessoaId))
+      if (op.pessoaId && c.vagas.some((x) => x !== v && (x.pessoaId === op.pessoaId || x.aprendizId === op.pessoaId)))
         throw new ErroEscala("Essa pessoa já está em outra vaga deste culto");
       if (registrar && v.pessoaId !== op.pessoaId)
         trocas = [{ cultoId: c.id, vagaId: v.id, saiu: v.pessoaId, entrou: op.pessoaId }];
       v.pessoaId = op.pessoaId;
       v.travada = op.pessoaId !== null; // escolha manual fica travada para o sorteio não mexer
+      break;
+    }
+    case "definirAprendiz": {
+      const c = culto(s, op.cultoId);
+      const v = vaga(c, op.vagaId);
+      if (!op.pessoaId) {
+        delete v.aprendizId;
+        break;
+      }
+      const p = ctx.pessoas.find((x) => x.id === op.pessoaId);
+      if (!p || !aprende(p, v)) throw new ErroEscala("Essa pessoa não está em treinamento nesta função.");
+      if (!v.pessoaId) throw new ErroEscala("Escolha primeiro quem vai servir: quem treina não fica sozinho.");
+      if (c.vagas.some((x) => x.pessoaId === p.id || (x !== v && x.aprendizId === p.id))) throw new ErroEscala("Essa pessoa já está neste culto.");
+      if (indisponivelEm(ctx, p.id, dataDoCulto(s, c))) throw new ErroEscala(`${p.nome} avisou que não pode servir nesta data.`);
+      v.aprendizId = p.id;
       break;
     }
     case "travar":
@@ -299,8 +326,16 @@ export function aplicarOperacao(
       break;
     }
     case "naoPode": {
+      let treinava = false;
+      for (const c of s.cultos)
+        for (const v of c.vagas)
+          if (v.aprendizId === op.pessoaId) {
+            delete v.aprendizId;
+            c.disponiveis = c.disponiveis.filter((id) => id !== op.pessoaId);
+            treinava = true;
+          }
       const r = removerPessoa(s, ctx.pessoas, ctx.hist, op.pessoaId, ctx.rand);
-      if (!r.trocas.length) throw new ErroEscala("Essa pessoa não está escalada nesta semana.");
+      if (!r.trocas.length && !treinava) throw new ErroEscala("Essa pessoa não está escalada nesta semana.");
       Object.assign(s, r.semana);
       trocas = r.trocas;
       break;
@@ -316,5 +351,6 @@ export function aplicarOperacao(
       break;
     }
   }
+  conferirAprendizes(s);
   return { semana: s, trocas };
 }

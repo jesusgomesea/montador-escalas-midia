@@ -8,6 +8,7 @@
 //   historico                   peso de cada voluntário no equilíbrio do sorteio
 import { alterar, apagar, chaves, criar, gravar, ler, listar, novoId, salvar, type Registro } from "./armazem.ts";
 import { fecharSemana, type Historico, type Pessoa, type Troca } from "../escala/sorteio.ts";
+import { limparChecklist, type Checklist } from "../escala/checklist.ts";
 import type { Contexto, SemanaDoc } from "../escala/operacoes.ts";
 import { diferencaDias, ehData, somarDias } from "../escala/datas.ts";
 
@@ -17,6 +18,7 @@ export type Voluntario = {
   id: string;
   nome: string;
   habilidades: string[]; // ids das funções que sabe fazer; vazio = faz qualquer função
+  emTreinamento?: string[]; // ids das funções que está aprendendo (entra só acompanhado)
   diasHabituais?: number[]; // dias da semana em que costuma servir (0 = dom); vazio = não configurado
   indisponivel?: Indisponibilidade[]; // datas em que avisou que não pode servir
   telefone?: string; // só dígitos, com DDD (para o lembrete pelo WhatsApp)
@@ -50,7 +52,7 @@ export function limparTelefone(bruto: string): string {
 
 export async function atualizarVoluntario(
   id: string,
-  m: { nome?: string; habilidades?: string[]; diasHabituais?: number[]; ativo?: boolean; indisponivel?: Indisponibilidade[]; telefone?: string },
+  m: { nome?: string; habilidades?: string[]; emTreinamento?: string[]; diasHabituais?: number[]; ativo?: boolean; indisponivel?: Indisponibilidade[]; telefone?: string },
 ): Promise<Voluntario> {
   if (m.diasHabituais && m.diasHabituais.some((d) => !Number.isInteger(d) || d < 0 || d > 6)) throw new Error("Dia da semana inválido");
   const nome = m.nome?.trim().replace(/\s+/g, " ");
@@ -63,7 +65,9 @@ export async function atualizarVoluntario(
   return alterar<Voluntario>(`voluntarios/${id}`, (v) => ({
     ...v,
     nome: nome || v.nome,
-    habilidades: m.habilidades ? [...new Set(m.habilidades)] : v.habilidades,
+    // Uma função é "sabe fazer" ou "está aprendendo", nunca as duas: vale a última marcação.
+    habilidades: m.habilidades ? [...new Set(m.habilidades)] : v.habilidades.filter((h) => !m.emTreinamento?.includes(h)),
+    emTreinamento: [...new Set(m.emTreinamento ?? v.emTreinamento ?? [])].filter((h) => !m.habilidades?.includes(h)),
     diasHabituais: m.diasHabituais ? [...new Set(m.diasHabituais)].sort() : v.diasHabituais,
     ativo: m.ativo ?? v.ativo,
     ...(m.indisponivel ? { indisponivel: m.indisponivel } : {}),
@@ -73,7 +77,7 @@ export async function atualizarVoluntario(
 
 // ───────────── Funções (🖥️ Projeção, 📸 Fotos...) ─────────────
 
-export type Funcao = { id: string; emoji: string; nome: string; criadoEm: string };
+export type Funcao = { id: string; emoji: string; nome: string; criadoEm: string; checklist?: Checklist };
 
 export async function listarFuncoes(): Promise<Funcao[]> {
   const todas = await listar<Funcao>("funcoes/");
@@ -101,10 +105,17 @@ export async function atualizarFuncao(id: string, emoji: string, nome: string): 
   return alterar<Funcao>(`funcoes/${id}`, (f) => ({ ...f, emoji: emoji.trim(), nome: nome.trim() }));
 }
 
+/** O que fazer antes, durante e depois do culto nesta função. */
+export async function salvarChecklist(id: string, bruto: unknown): Promise<Funcao> {
+  const checklist = limparChecklist(bruto);
+  return alterar<Funcao>(`funcoes/${id}`, (f) => ({ ...f, checklist }));
+}
+
 /** Remove a função e tira ela das habilidades dos voluntários. Vagas já criadas mantêm o emoji. */
 export async function removerFuncao(id: string): Promise<void> {
   for (const v of await listarVoluntarios())
-    if (v.habilidades.includes(id)) await atualizarVoluntario(v.id, { habilidades: v.habilidades.filter((h) => h !== id) });
+    if (v.habilidades.includes(id) || v.emTreinamento?.includes(id))
+      await atualizarVoluntario(v.id, { habilidades: v.habilidades.filter((h) => h !== id), emTreinamento: (v.emTreinamento ?? []).filter((h) => h !== id) });
   await apagar(`funcoes/${id}`);
 }
 
@@ -126,7 +137,7 @@ export async function criarVoluntario(nome: string): Promise<Voluntario> {
 
 /** Voluntários no formato do sorteio. */
 export const comoPessoas = (vs: Voluntario[]): Pessoa[] =>
-  vs.map((v) => ({ id: v.id, nome: v.nome, habilidades: v.habilidades }));
+  vs.map((v) => ({ id: v.id, nome: v.nome, habilidades: v.habilidades, ...(v.emTreinamento?.length ? { emTreinamento: v.emTreinamento } : {}) }));
 
 /** Contexto do sorteio a partir do cadastro: quem está ativo, histórico, funções, dias habituais e datas indisponíveis. */
 export function contextoEscala(voluntarios: Voluntario[], hist: Historico, funcoes: { id: string; emoji: string }[] = []): Contexto {
@@ -263,7 +274,7 @@ export async function duplicarSemana(origem: SemanaDoc, criadaPor: string): Prom
       id: novoId(),
       ...(c.data ? { data: somarDias(c.data, deslocamento) } : {}),
       disponiveis: [],
-      vagas: c.vagas.map((v) => ({ ...v, id: novoId(), pessoaId: null, travada: false })),
+      vagas: c.vagas.map((v) => ({ ...v, id: novoId(), pessoaId: null, travada: false, aprendizId: undefined })),
     })),
   };
   delete s.fechadaEm;

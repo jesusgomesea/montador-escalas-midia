@@ -70,5 +70,12 @@ Roteiro do voluntário: em Voluntários, cadastre a pessoa → em Usuários, "+ 
 - Na escala, os pedidos de troca vêm antes dos cultos; Voluntários e Equilíbrio ficam recolhidos. Em Voluntários, toca-se no nome para abrir o cadastro.
 - Peças comuns: `src/app/secao.tsx` (Secao, Alerta), `src/app/icones.tsx`, `src/app/navegacao.tsx`; estilos em `src/app/globals.css`.
 
+## Evolução 4: autonomia da equipe (28/12/2026)
+- **Falta confirmar** (painel): quem ainda não confirmou as vagas publicadas, com o lembrete do WhatsApp pronto por pessoa. Quem já pediu troca não aparece.
+- **Checklist por função** (Voluntários → Funções): antes, durante e depois do culto, um item por linha. Edita quem pode mexer em Funções (Admin, por padrão). Aparece na vaga, em Minha escala; o que foi marcado fica só no aparelho.
+- **Em treinamento** (cadastro do voluntário): a pessoa entra junto de quem já faz a função (`aprendizId` na vaga), nunca sozinha, nem quando falta gente. "Concluir treinamento" passa a função para as que ela faz. Vaga travada não ganha aprendiz no sorteio, só à mão. Não conta no equilíbrio; o relatório mostra à parte.
+- **Lembretes automáticos** (Minha escala → Ligar lembretes): notificação do navegador às 9h, na véspera e até 3 dias antes para quem não confirmou. Sem serviço pago. `netlify/functions/lembretes.mjs` (12h UTC) chama `/api/lembretes`; as chaves são criadas sozinhas em `config/push`. No iPhone, só com o portal na tela de início.
+- Ficaram para depois, por decisão do Eluan: escala que se monta sozinha e troca entre colegas.
+
 ## Prompt para colar no Claude Code
 "Leia CONTEXTO.md e o código desta pasta. Crie o projeto do portal (Next.js + Better Auth + Prisma + Tailwind v4) com a escala como primeiro módulo, seguindo as decisões. Antes de cada etapa, me explique o que vai acontecer e me pergunte o que importa. Responda em português."

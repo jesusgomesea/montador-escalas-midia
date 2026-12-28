@@ -1,10 +1,11 @@
 "use client";
 import { useState, useTransition } from "react";
 import type { Funcao, Voluntario } from "@/lib/dados/escala.ts";
+import { MOMENTOS, nomeMomento, totalItens, type Checklist } from "@/lib/escala/checklist.ts";
 import { DIAS_CURTOS, hoje, rotuloCurto } from "@/lib/escala/datas.ts";
 import { Icone } from "../icones";
 import { Alerta, Secao } from "../secao";
-import { apagarFuncao, editarFuncao, editarVoluntario, novaFuncao, novoVoluntario, type Dados } from "./actions";
+import { apagarFuncao, editarChecklist, editarFuncao, editarVoluntario, novaFuncao, novoVoluntario, type Dados } from "./actions";
 
 type Perm = { criarVoluntario: boolean; editarVoluntario: boolean; gerenciarFuncoes: boolean };
 type Resposta = ({ ok: true } & Dados) | { ok: false; erro: string };
@@ -70,6 +71,7 @@ function Funcoes({ funcoes, podeGerenciar, pendente, exec }: { funcoes: Funcao[]
   const [emoji, setEmoji] = useState("");
   const [nome, setNome] = useState("");
   const [editando, setEditando] = useState<string | null>(null);
+  const [checklist, setChecklist] = useState<string | null>(null); // função com o checklist aberto
 
   return (
     <Secao titulo="Funções" apoio={podeGerenciar ? "As vagas da semana são escolhidas desta lista." : "Lista definida pelo Admin. As vagas da semana usam estas funções."}>
@@ -86,13 +88,20 @@ function Funcoes({ funcoes, podeGerenciar, pendente, exec }: { funcoes: Funcao[]
             />
             </div>
           ) : (
-            <div key={f.id} className="flex items-center justify-between gap-2 py-2.5 first:pt-0">
+            <div key={f.id} className="py-2.5 first:pt-0">
+            <div className="flex flex-wrap items-center justify-between gap-x-5">
               <span className="font-semibold">
                 <span className="mr-2 text-lg">{f.emoji}</span>
                 {f.nome}
               </span>
+              <div className="flex gap-5">
+              {(podeGerenciar || totalItens(f.checklist) > 0) && (
+                <button className="botao-texto" aria-expanded={checklist === f.id} onClick={() => setChecklist((x) => (x === f.id ? null : f.id))}>
+                  Checklist{totalItens(f.checklist) > 0 && ` (${totalItens(f.checklist)})`}
+                </button>
+              )}
               {podeGerenciar && (
-                <div className="flex gap-5">
+                <>
                   <button className="botao-texto" disabled={pendente} onClick={() => setEditando(f.id)}>
                     Editar
                   </button>
@@ -106,8 +115,18 @@ function Funcoes({ funcoes, podeGerenciar, pendente, exec }: { funcoes: Funcao[]
                   >
                     Remover
                   </button>
-                </div>
+                </>
               )}
+              </div>
+            </div>
+            {checklist === f.id && (
+              <ChecklistDaFuncao
+                funcao={f}
+                podeEditar={podeGerenciar}
+                pendente={pendente}
+                aoSalvar={(c) => exec(() => editarChecklist(f.id, c), () => setChecklist(null))}
+              />
+            )}
             </div>
           ),
         )}
@@ -131,6 +150,55 @@ function Funcoes({ funcoes, podeGerenciar, pendente, exec }: { funcoes: Funcao[]
         </div>
       )}
     </Secao>
+  );
+}
+
+/** O passo a passo da função: três listas, um item por linha. Aparece para o voluntário na vaga dele. */
+function ChecklistDaFuncao({ funcao, podeEditar, pendente, aoSalvar }: { funcao: Funcao; podeEditar: boolean; pendente: boolean; aoSalvar: (c: Checklist) => void }) {
+  const [texto, setTexto] = useState(() => MOMENTOS.map((m) => (funcao.checklist?.[m] ?? []).join("\n")));
+  if (!podeEditar)
+    return (
+      <div className="grid grid-cols-1 gap-5 pt-3 pb-4 sm:grid-cols-3">
+        {MOMENTOS.filter((m) => funcao.checklist?.[m].length).map((m) => (
+          <div key={m}>
+            <p className="text-sm font-semibold text-suave">{nomeMomento[m]}</p>
+            <ul className="mt-1 list-disc pl-4 text-[0.9375rem]">
+              {funcao.checklist![m].map((i) => (
+                <li key={i}>{i}</li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    );
+  return (
+    <form
+      className="flex flex-col gap-4 pt-3 pb-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const [antes, durante, depois] = texto.map((t) => t.split("\n"));
+        aoSalvar({ antes, durante, depois });
+      }}
+    >
+      <p className="apoio">Um item por linha. Aparece para quem serve em {funcao.nome}, dentro de Minha escala.</p>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {MOMENTOS.map((m, i) => (
+          <label key={m} className="rotulo">
+            {nomeMomento[m]}
+            <textarea
+              rows={6}
+              value={texto[i]}
+              onChange={(e) => setTexto((t) => t.map((x, j) => (j === i ? e.target.value : x)))}
+              placeholder={["Ex.: Ligar e testar", "Ex.: Acompanhar o roteiro", "Ex.: Desligar e guardar"][i]}
+              className="campo text-[0.9375rem]"
+            />
+          </label>
+        ))}
+      </div>
+      <button type="submit" className="botao self-start" disabled={pendente}>
+        Salvar checklist
+      </button>
+    </form>
   );
 }
 
@@ -229,7 +297,9 @@ function NovoVoluntario({ funcoes, pendente, exec }: { funcoes: Funcao[]; penden
 function LinhaVoluntario({ v, funcoes, podeEditar, pendente, exec }: { v: Voluntario; funcoes: Funcao[]; podeEditar: boolean; pendente: boolean; exec: Exec }) {
   const validas = v.habilidades.filter((h) => funcoes.some((f) => f.id === h));
   const proximasFaltas = (v.indisponivel ?? []).filter((x) => x.data >= hoje());
-  const resumo = validas.length ? funcoes.filter((f) => validas.includes(f.id)).map((f) => f.nome).join(", ") : "Faz qualquer função";
+  const treinando = funcoes.filter((f) => v.emTreinamento?.includes(f.id));
+  const sabe = validas.length ? funcoes.filter((f) => validas.includes(f.id)).map((f) => f.nome).join(", ") : treinando.length ? "" : "Faz qualquer função";
+  const resumo = [sabe, treinando.length ? `em treinamento: ${treinando.map((f) => f.nome).join(", ")}` : ""].filter(Boolean).join(" · ");
   const dias = (v.diasHabituais ?? []).map((d) => DIAS_CURTOS[d]).join(", ");
   return (
     <details className="[&:first-child>summary]:pt-0">
@@ -298,13 +368,41 @@ function LinhaVoluntario({ v, funcoes, podeEditar, pendente, exec }: { v: Volunt
 
         {funcoes.length > 0 && (
           <div className="flex flex-col gap-2.5">
-            <span className="text-sm font-semibold">{validas.length ? "Funções que faz" : "Faz qualquer função (nenhuma marcada)"}</span>
+            <span className="text-sm font-semibold">{validas.length ? "Funções que faz" : treinando.length ? "Funções que faz (nenhuma ainda)" : "Faz qualquer função (nenhuma marcada)"}</span>
             <EscolhaFuncoes
               funcoes={funcoes}
               marcadas={validas}
               desativado={!podeEditar || pendente}
               aoTrocar={(ids) => exec(() => editarVoluntario(v.id, { habilidades: ids }))}
             />
+          </div>
+        )}
+
+        {funcoes.length > 0 && (
+          <div className="flex flex-col gap-2.5">
+            <span className="text-sm font-semibold">
+              Em treinamento <span className="font-normal text-suave">(entra só acompanhado de quem já faz a função)</span>
+            </span>
+            <EscolhaFuncoes
+              funcoes={funcoes.filter((f) => !validas.includes(f.id))}
+              marcadas={treinando.map((f) => f.id)}
+              desativado={!podeEditar || pendente}
+              aoTrocar={(ids) => exec(() => editarVoluntario(v.id, { emTreinamento: ids }))}
+            />
+            {podeEditar && treinando.length > 0 && (
+              <div className="flex flex-wrap gap-x-6">
+                {treinando.map((f) => (
+                  <button
+                    key={f.id}
+                    className="botao-texto"
+                    disabled={pendente}
+                    onClick={() => confirm(`${v.nome} já pode fazer ${f.nome} sem acompanhamento?`) && exec(() => editarVoluntario(v.id, { habilidades: [...validas, f.id] }))}
+                  >
+                    Concluir treinamento em {f.nome}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
 

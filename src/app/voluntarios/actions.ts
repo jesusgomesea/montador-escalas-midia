@@ -10,6 +10,7 @@ import {
   limparTelefone,
   listarVoluntarios,
   removerFuncao,
+  salvarChecklist,
   type Funcao,
   type Voluntario,
 } from "@/lib/dados/escala.ts";
@@ -37,7 +38,7 @@ export async function novoVoluntario(nome: string, habilidades: string[]): Promi
 
 export async function editarVoluntario(
   id: string,
-  m: { nome?: string; habilidades?: string[]; diasHabituais?: number[]; ativo?: boolean; telefone?: string; tirarIndisponivel?: string[] },
+  m: { nome?: string; habilidades?: string[]; emTreinamento?: string[]; diasHabituais?: number[]; ativo?: boolean; telefone?: string; tirarIndisponivel?: string[] },
 ): Promise<Resposta> {
   return executar(async () => {
     await exigirPermissao("voluntario", "editar");
@@ -69,5 +70,12 @@ export async function apagarFuncao(id: string): Promise<Resposta> {
   return executar(async () => {
     await exigirPermissao("funcao", "remover");
     await removerFuncao(id);
+  });
+}
+
+export async function editarChecklist(id: string, checklist: unknown): Promise<Resposta> {
+  return executar(async () => {
+    await exigirPermissao("funcao", "editar");
+    await salvarChecklist(id, checklist);
   });
 }

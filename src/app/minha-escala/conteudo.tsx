@@ -4,6 +4,7 @@ import { pode } from "@/lib/auth/permissoes.ts";
 import type { Sessao } from "@/lib/auth/servidor.ts";
 import { confirmacoesValidas, lerSemana, listarFuncoes, listarPedidos, listarSemanas, listarVoluntarios } from "@/lib/dados/escala.ts";
 import { dataNaSemana, ddmm, hoje, periodo, rotuloLongo, somarDias } from "@/lib/escala/datas.ts";
+import { totalItens } from "@/lib/escala/checklist.ts";
 import { aindaValem, minhasVagas } from "@/lib/escala/minha.ts";
 import { DIAS } from "@/lib/escala/operacoes.ts";
 import { PainelVoluntario, type CultoDisponivel, type ItemPedido, type ItemVaga } from "./painel";
@@ -15,6 +16,7 @@ export async function MinhaEscala({ u, eu }: { u: Sessao; eu: string }) {
   const semanas = registros.flatMap((r) => (r ? [r.dados] : []));
   const nome = new Map(voluntarios.map((v) => [v.id, v.nome]));
   const nomeFuncao = new Map(funcoes.map((f) => [f.id, f.nome]));
+  const checklistDe = new Map(funcoes.map((f) => [f.id, f.checklist]));
   const meuCadastro = voluntarios.find((v) => v.id === eu);
   const confirmadas = await confirmacoesValidas(semanas.filter((s) => s.status === "publicada"));
   const minhasDatas = (meuCadastro?.indisponivel ?? []).filter((x) => x.data >= dia);
@@ -34,6 +36,9 @@ export async function MinhaEscala({ u, eu }: { u: Sessao; eu: string }) {
     turno: m.turno,
     rotulo: m.rotulo,
     nomeFuncao: (m.funcaoId && nomeFuncao.get(m.funcaoId)) || "",
+    ...(m.aprendiz ? { aprendiz: true } : {}),
+    ...(m.acompanhanteId ? { acompanhante: nome.get(m.acompanhanteId) ?? "—" } : {}),
+    ...(m.funcaoId && totalItens(checklistDe.get(m.funcaoId)) ? { checklist: checklistDe.get(m.funcaoId) } : {}),
     colegas: m.colegas.map((c) => ({ rotulo: c.rotulo, nome: c.pessoaId ? (nome.get(c.pessoaId) ?? "—") : "a definir" })),
   }));
 

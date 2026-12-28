@@ -3,9 +3,9 @@
 // nem com a tela, então rodam igual no servidor (troca automática) e no navegador.
 import { periodo, rotuloLongo } from "./datas.ts";
 
-export type Pessoa ={ id: string; nome: string; habilidades: string[] };
+export type Pessoa ={ id: string; nome: string; habilidades: string[]; emTreinamento?: string[] }; // emTreinamento: funções que está aprendendo
 // funcaoId: função cadastrada da vaga (🖥️ Projeção...). Vagas antigas só têm o rótulo em texto.
-export type Vaga = { id: string; rotulo: string; funcaoId?: string; pessoaId: string | null; travada: boolean };
+export type Vaga = { id: string; rotulo: string; funcaoId?: string; pessoaId: string | null; travada: boolean; aprendizId?: string }; // aprendizId: quem acompanha, em treinamento
 export type Culto = {
   id: string;
   titulo: string; // ex.: "Sábado - 2º dia de Assembleia" (cultos com o mesmo título são agrupados)
@@ -31,8 +31,15 @@ type Rand = () => number;
 
 const clonar =<T>(x: T): T => structuredClone(x);
 
-/** A pessoa pode servir nesta vaga? Sem habilidades marcadas, faz qualquer função. */
+/** Está aprendendo a função desta vaga? */
+export const aprende = (p: Pick<Pessoa, "emTreinamento">, vaga: Pick<Vaga, "funcaoId">) => !!vaga.funcaoId && !!p.emTreinamento?.includes(vaga.funcaoId);
+
+/** Não pode assumir a vaga sozinho: está aprendendo esta função, ou ainda não domina nenhuma. */
+export const precisaDeAlguem = (p: Pessoa, vaga: Pick<Vaga, "funcaoId">) => aprende(p, vaga) || (!!p.emTreinamento?.length && !p.habilidades.length);
+
+/** A pessoa pode servir nesta vaga? Sem habilidades marcadas (e sem treinamento), faz qualquer função. */
 export function faz(p: Pessoa, vaga: Pick<Vaga, "rotulo" | "funcaoId">): boolean {
+  if (precisaDeAlguem(p, vaga)) return false;
   if (!p.habilidades.length) return true;
   return p.habilidades.some((h) => (vaga.funcaoId ? h === vaga.funcaoId : vaga.rotulo.includes(h)));
 }
@@ -56,12 +63,12 @@ function escolher(
   rand: Rand,
   evitar?: string | null,
 ): void {
-  const noCulto = new Set(culto.vagas.filter((v) => v !== vaga && v.pessoaId).map((v) => v.pessoaId!));
+  const noCulto = new Set(culto.vagas.flatMap((v) => [v !== vaga ? v.pessoaId : null, v.aprendizId]).filter(Boolean) as string[]);
   const noDia = new Set<string>();
   for (const o of semana.cultos)
     if (o !== culto && o.dia === culto.dia) for (const v of o.vagas) if (v.pessoaId) noDia.add(v.pessoaId);
 
-  let pool = culto.disponiveis.filter((id) => pessoas.has(id) && !noCulto.has(id));
+  let pool = culto.disponiveis.filter((id) => pessoas.has(id) && !noCulto.has(id) && !precisaDeAlguem(pessoas.get(id)!, vaga));
   // Habilidades: quem marcou funções só entra nas vagas dessas funções (pelo id da função, ou,
   // nas vagas antigas de texto livre, pelo emoji no rótulo). Sem nada marcado = faz tudo.
   const qualificados = pool.filter((id) => faz(pessoas.get(id)!, vaga));
@@ -81,15 +88,43 @@ function escolher(
   if (melhor) c[melhor] = (c[melhor] ?? 0) + 1;
 }
 
+/**
+ * Põe quem está em treinamento junto de alguém que já faz a função: no máximo um por vaga, só
+ * quem marcou que pode, sem repetir a pessoa no culto (nem no dia, se a semana evitar) e
+ * começando por quem treinou menos nesta escala. Vaga travada fica como o líder deixou.
+ */
+function acompanhar(s: Semana, pessoas: Map<string, Pessoa>, rand: Rand): void {
+  const treinos: Record<string, number> = {};
+  const presentes = (cu: Culto) => cu.vagas.flatMap((v) => [v.pessoaId, v.aprendizId]).filter(Boolean) as string[];
+  for (const cu of s.cultos) for (const v of cu.vagas) if (v.aprendizId) treinos[v.aprendizId] = (treinos[v.aprendizId] ?? 0) + 1;
+  for (const cu of s.cultos)
+    for (const v of cu.vagas) {
+      if (v.travada || !v.pessoaId || v.aprendizId) continue;
+      const ocupados = new Set(s.cultos.filter((o) => o === cu || (s.evitarMesmoDia && o.dia === cu.dia)).flatMap(presentes));
+      const [melhor] = cu.disponiveis
+        .filter((id) => pessoas.has(id) && !ocupados.has(id) && aprende(pessoas.get(id)!, v))
+        .map((id) => ({ id, pontos: (treinos[id] ?? 0) + rand() * 0.5 }))
+        .sort((a, b) => a.pontos - b.pontos);
+      if (!melhor) continue;
+      v.aprendizId = melhor.id;
+      treinos[melhor.id] = (treinos[melhor.id] ?? 0) + 1;
+    }
+}
+
 const mapa = (pessoas: Pessoa[]) => new Map(pessoas.map((p) => [p.id, p]));
 
 /** Sorteia todas as vagas não travadas. */
 export function sortear(semana: Semana, pessoas: Pessoa[], hist: Historico, rand: Rand = Math.random): Semana {
   const s = clonar(semana);
-  for (const cu of s.cultos) for (const v of cu.vagas) if (!v.travada) v.pessoaId = null;
+  for (const cu of s.cultos) for (const v of cu.vagas) 
+      if (!v.travada) {
+        v.pessoaId = null;
+        delete v.aprendizId;
+      }
   const c = contagem(s, pessoas, hist);
   const m = mapa(pessoas);
   for (const cu of s.cultos) for (const v of cu.vagas) if (!v.travada) escolher(s, cu, v, m, c, rand);
+  acompanhar(s, m, rand);
   return s;
 }
 
@@ -172,7 +207,7 @@ export function textoWhatsApp(semana: Semana, pessoas: Pessoa[]): string {
       ultimo = cu.titulo;
     }
     if (cu.turno) t += "| " + cu.turno + "\n";
-    for (const v of cu.vagas) t += `${v.rotulo}: ${v.pessoaId ? m.get(v.pessoaId)?.nome ?? "—" : "—"}\n`;
+    for (const v of cu.vagas) t += `${v.rotulo}: ${v.pessoaId ? m.get(v.pessoaId)?.nome ?? "—" : "—"}${v.aprendizId ? ` + ${m.get(v.aprendizId)?.nome ?? "—"} (em treinamento)` : ""}\n`;
     if (cu.turno) t += "\n";
   }
   return t.trim();

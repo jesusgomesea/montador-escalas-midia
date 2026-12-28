@@ -8,7 +8,7 @@ import type { Historico } from "@/lib/escala/sorteio.ts";
 import { dataDoCulto, DIAS, type Operacao, type SemanaDoc } from "@/lib/escala/operacoes.ts";
 import { dataNaSemana, ddmm, diasEntre, rotuloCurto, rotuloLongo, somarDias } from "@/lib/escala/datas.ts";
 import { sugestoesParaSemana, type Programacao, type Sugestao } from "@/lib/escala/avisos-semana.ts";
-import { faz, textoWhatsApp, type Culto } from "@/lib/escala/sorteio.ts";
+import { aprende, faz, textoWhatsApp, type Culto } from "@/lib/escala/sorteio.ts";
 import { Icone } from "../../icones";
 import { Alerta, Secao } from "../../secao";
 import { SeloStatus } from "../../selo-status";
@@ -58,7 +58,7 @@ export function Editor({ inicial, etagInicial, voluntariosIniciais, funcoes, his
   const ativos = useMemo(() => voluntarios.filter((v) => v.ativo), [voluntarios]);
   const nome = useMemo(() => new Map(voluntarios.map((v) => [v.id, v.nome])), [voluntarios]);
   const escalados = useMemo(() => {
-    const ids = new Set(semana.cultos.flatMap((c) => c.vagas.map((v) => v.pessoaId).filter(Boolean) as string[]));
+    const ids = new Set(semana.cultos.flatMap((c) => c.vagas.flatMap((v) => [v.pessoaId, v.aprendizId]).filter(Boolean) as string[]));
     return voluntarios.filter((v) => ids.has(v.id));
   }, [semana, voluntarios]);
   const preenchidasPub = semana.status === "publicada" ? semana.cultos.flatMap((c) => c.vagas.filter((v) => v.pessoaId)) : [];
@@ -614,7 +614,8 @@ function CartaoCulto(props: {
           <p className="apoio">Nenhuma vaga. {comFuncoes ? "Escolha a função abaixo." : "Adicione a função abaixo (ex.: 🖥️, 📸, 🎥)."}</p>
         )}
         {c.vagas.map((v) => (
-          <div key={v.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-borda pb-3 sm:flex-nowrap sm:border-0 sm:pb-0">
+          <div key={v.id} className="border-b border-borda pb-3 sm:border-0 sm:pb-0">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap">
             {comFuncoes ? (
               <select
                 value={v.funcaoId ?? ""}
@@ -655,7 +656,7 @@ function CartaoCulto(props: {
                 const avisos = [
                   naoPode.has(a.id) && "⛔ avisou que não pode",
                   !disponiveis.has(a.id) && "não marcado",
-                  !faz({ id: a.id, nome: a.nome, habilidades: a.habilidades }, v) && "não faz esta função",
+                  aprende(a, v) ? "em treinamento" : !faz(a, v) && "não faz esta função",
                 ].filter(Boolean);
                 return (
                   <option key={a.id} value={a.id}>
@@ -697,6 +698,30 @@ function CartaoCulto(props: {
                 <Icone nome="fechar" />
               </BotaoIcone>
             )}
+          </div>
+          {v.pessoaId && (v.aprendizId || (podeEditar && props.ativos.some((a) => aprende(a, v)))) && (
+            <label className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-suave sm:pl-1">
+              Em treinamento junto
+              <select
+                value={v.aprendizId ?? ""}
+                disabled={!podeEditar}
+                aria-label={`Em treinamento na vaga ${v.rotulo}`}
+                className="campo min-w-0 flex-1 !border-borda text-texto"
+                onChange={(e) => exec({ tipo: "definirAprendiz", cultoId: c.id, vagaId: v.id, pessoaId: e.target.value || null })}
+              >
+                <option value="">ninguém</option>
+                {v.aprendizId && !props.ativos.some((a) => a.id === v.aprendizId && aprende(a, v)) && <option value={v.aprendizId}>{props.nome.get(v.aprendizId) ?? "?"}</option>}
+                {props.ativos
+                  .filter((a) => aprende(a, v))
+                  .map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.nome}
+                      {naoPode.has(a.id) ? " (avisou que não pode)" : disponiveis.has(a.id) ? "" : " (não marcado)"}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          )}
           </div>
         ))}
         {podeEditar && (

@@ -24,7 +24,7 @@ export async function GET() {
       const colegas = m.colegas.map((c) => `${c.rotulo} ${c.pessoaId ? (nome.get(c.pessoaId) ?? "—") : "a definir"}`).join("\n");
       return {
         uid: `${m.semanaId}-${m.vagaId}`,
-        titulo: `${m.rotulo} ${funcao} · ${m.cultoTitulo}`,
+        titulo: `${m.aprendiz ? "Treinamento: " : ""}${m.rotulo} ${funcao} · ${m.cultoTitulo}`,
         descricao: `Escala: ${m.semanaTitulo}${m.turno ? `\nTurno: ${m.turno}` : ""}${colegas ? `\n\nServindo junto:\n${colegas}` : ""}`,
         data: m.data!,
         turno: m.turno,

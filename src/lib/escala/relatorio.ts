@@ -7,6 +7,7 @@ export type LinhaRelatorio = {
   nome: string;
   ativo: boolean;
   escalas: number; // vagas em escalas publicadas/fechadas dentro do período
+  treinos: number; // vezes em que acompanhou uma vaga em treinamento no período
   disponivel: number; // cultos do período em que estava marcado como disponível
   porFuncao: { rotulo: string; n: number }[]; // da mais feita para a menos feita
   ultima?: string; // última data em que serviu (até hoje)
@@ -28,6 +29,7 @@ export function participacao(semanas: SemanaDoc[], voluntarios: VoluntarioRel[],
       nome: v.nome,
       ativo: v.ativo,
       escalas: 0,
+      treinos: 0,
       disponivel: 0,
       porFuncao: [],
       naoPodeProximas: (v.indisponivel ?? []).filter((x) => x.data >= hoje).length,
@@ -40,6 +42,8 @@ export function participacao(semanas: SemanaDoc[], voluntarios: VoluntarioRel[],
       const data = dataDoCulto(s, c);
       if (!data) continue;
       for (const v of c.vagas) {
+        const t = v.aprendizId ? linhas.get(v.aprendizId) : undefined;
+        if (t && data >= de && data <= ate) t.treinos++;
         const l = v.pessoaId ? linhas.get(v.pessoaId) : undefined;
         if (!l) continue;
         if (data >= de && data <= ate) {

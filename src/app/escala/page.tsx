@@ -103,7 +103,9 @@ async function Escalas() {
                             </span>
                             {v.funcaoId && nomeFuncao.get(v.funcaoId)}
                           </span>
-                          <span className={v.pessoaId ? "font-semibold" : "text-suave"}>{v.pessoaId ? (nome.get(v.pessoaId) ?? "—") : "a definir"}</span>
+                          <span className={v.pessoaId ? "font-semibold" : "text-suave"}>{v.pessoaId ? (nome.get(v.pessoaId) ?? "—") : "a definir"}
+                            {v.aprendizId && <span className="font-normal text-suave"> + {nome.get(v.aprendizId) ?? "—"}, em treinamento</span>}
+                          </span>
                         </li>
                       ))}
                     </ul>

@@ -18,6 +18,7 @@ import {
   salvarSemana,
 } from "@/lib/dados/escala.ts";
 import { criarAviso } from "@/lib/dados/avisos.ts";
+import { chavePublicaPush, desinscreverAparelho, inscreverAparelho, notificar } from "@/lib/dados/notificacoes.ts";
 import { dataNaSemana, hoje, rotuloCurto } from "@/lib/escala/datas.ts";
 import { aplicarOperacao, DIAS, trocaAutomatica } from "@/lib/escala/operacoes.ts";
 
@@ -150,6 +151,48 @@ export async function confirmarMinhaVaga(semanaId: string, vagaId: string, confi
     if (!naVaga) throw new Error("Você não está mais nesta vaga. Atualize a página.");
     if (confirmar) await confirmarVaga(semanaId, vagaId, u.voluntarioId);
     else await desfazerConfirmacao(semanaId, vagaId);
+    return { ok: true };
+  } catch (e) {
+    return erro(e);
+  }
+}
+
+// ───────────── Lembretes neste aparelho ─────────────
+
+async function minhaConta() {
+  const u = await exigirPermissao("pessoal", "ver");
+  if (!u.voluntarioId) throw new Error("Sua conta não está ligada a um voluntário. Fale com o Admin.");
+  return { usuario: u.usuario, voluntarioId: u.voluntarioId };
+}
+
+export async function chaveLembretes(): Promise<string> {
+  await minhaConta();
+  return chavePublicaPush();
+}
+
+export async function ligarLembretes(inscricao: unknown): Promise<Resposta> {
+  try {
+    const { usuario, voluntarioId } = await minhaConta();
+    await inscreverAparelho(usuario, voluntarioId, inscricao);
+    return { ok: true };
+  } catch (e) {
+    return erro(e);
+  }
+}
+
+export async function desligarLembretes(endpoint: string): Promise<Resposta> {
+  try {
+    await desinscreverAparelho((await minhaConta()).voluntarioId, String(endpoint));
+    return { ok: true };
+  } catch (e) {
+    return erro(e);
+  }
+}
+
+export async function testarLembrete(): Promise<Resposta> {
+  try {
+    const n = await notificar((await minhaConta()).voluntarioId, { titulo: "Lembretes ligados", texto: "É assim que o portal vai avisar quando você servir." });
+    if (!n) throw new Error("A notificação não saiu. Desligue e ligue os lembretes de novo.");
     return { ok: true };
   } catch (e) {
     return erro(e);

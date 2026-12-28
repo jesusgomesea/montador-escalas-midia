@@ -25,6 +25,8 @@ export type MinhaVaga = {
   vagaId: string;
   rotulo: string;
   funcaoId?: string;
+  aprendiz?: true; // está nesta vaga em treinamento, acompanhando o titular
+  acompanhanteId?: string; // titular: quem treina com ele nesta vaga
   colegas: { rotulo: string; pessoaId: string | null }[]; // as outras vagas do mesmo culto
 };
 
@@ -37,7 +39,8 @@ export function minhasVagas(semanas: SemanaDoc[], voluntarioId: string, dia: str
       const data = c.data ?? dataNaSemana(s.inicio, c.dia);
       if (data && data < dia) continue;
       for (const v of c.vagas) {
-        if (v.pessoaId !== voluntarioId) continue;
+        const aprendiz = v.aprendizId === voluntarioId;
+        if (v.pessoaId !== voluntarioId && !aprendiz) continue;
         lista.push({
           semanaId: s.id,
           semanaTitulo: s.titulo,
@@ -50,7 +53,8 @@ export function minhasVagas(semanas: SemanaDoc[], voluntarioId: string, dia: str
           vagaId: v.id,
           rotulo: v.rotulo,
           ...(v.funcaoId ? { funcaoId: v.funcaoId } : {}),
-          colegas: c.vagas.filter((x) => x !== v).map((x) => ({ rotulo: x.rotulo, pessoaId: x.pessoaId })),
+          ...(aprendiz ? { aprendiz: true as const } : v.aprendizId ? { acompanhanteId: v.aprendizId } : {}),
+          colegas: c.vagas.filter((x) => x !== v || aprendiz).map((x) => ({ rotulo: x.rotulo, pessoaId: x.pessoaId })),
         });
       }
     }

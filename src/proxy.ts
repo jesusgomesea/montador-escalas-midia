@@ -8,6 +8,8 @@ export function proxy(req: NextRequest) {
   if (p === "/" || p === "/login" || p === "/primeiro-acesso" || p === "/escala") return NextResponse.next();
   // App instalável: o celular busca o manifesto e os ícones antes de alguém entrar.
   if (p === "/manifest.webmanifest" || p.startsWith("/icones/") || p === "/apple-icon") return NextResponse.next();
+  // Lembretes: o arquivo das notificações é público; a rota da tarefa diária confere a própria senha.
+  if (p === "/sw.js" || p === "/api/lembretes") return NextResponse.next();
   if (!req.cookies.has("sessao")) return NextResponse.redirect(new URL("/login", req.nextUrl));
   return NextResponse.next();
 }

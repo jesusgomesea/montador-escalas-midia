@@ -37,6 +37,10 @@ npm run dev              # abre em http://localhost:3000
 | `src/lib/escala/relatorio.ts` | Contas do relatório de participação (`/relatorio`) |
 | `src/lib/escala/avisos-semana.ts` | Avisos da semana: lê o texto do WhatsApp, gera o texto e sugere cultos |
 | `src/lib/dados/quadros-avisos.ts` | Guarda os avisos e cria na escala os cultos sugeridos (com vagas) |
+| `src/lib/escala/pendencias.ts` | Quem falta confirmar e os lembretes do dia |
+| `src/lib/escala/checklist.ts` | Checklist de cada função |
+| `src/lib/dados/notificacoes.ts` | Aparelhos com lembrete ligado e envio das notificações |
+| `netlify/functions/lembretes.mjs` | Tarefa diária (9h em Teresina) que dispara os lembretes |
 | `src/lib/auth/` | Senhas (scrypt), sessão em cookie assinado, limite de tentativas, papéis e permissões |
 | `src/proxy.ts` | Manda quem não tem sessão para `/login` |
 | `scripts/` | `dev`, `criar-admin` e o servidor local do Blobs |

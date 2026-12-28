@@ -41,7 +41,7 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/relatorio"
   const ativos = linhas.filter((l) => l.ativo);
   const total = ativos.reduce((n, l) => n + l.escalas, 0);
   const maximo = Math.max(1, ...ativos.map((l) => l.escalas));
-  const semServir = ativos.filter((l) => l.escalas === 0);
+  const semServir = ativos.filter((l) => l.escalas === 0 && l.treinos === 0);
   const media = ativos.length ? total / ativos.length : 0;
 
   return (
@@ -110,7 +110,10 @@ async function Conteudo({ searchParams }: { searchParams: PageProps<"/relatorio"
                     </span>
                   </div>
                 </td>
-                <td className="whitespace-pre">{l.porFuncao.length ? l.porFuncao.map((f) => `${f.rotulo} ${f.n}`).join("   ") : <span className="text-suave">—</span>}</td>
+                <td className="whitespace-pre">
+                  {l.porFuncao.length ? l.porFuncao.map((f) => `${f.rotulo} ${f.n}`).join("   ") : <span className="text-suave">{l.treinos ? "" : "—"}</span>}
+                  {l.treinos > 0 && <span className="text-suave">{l.porFuncao.length ? "   " : ""}{l.treinos} em treinamento</span>}
+                </td>
                 <td className="tabular-nums">{l.disponivel ? `${l.disponivel} culto${l.disponivel === 1 ? "" : "s"}` : <span className="text-suave">—</span>}</td>
                 <td className="tabular-nums">
                   {l.ultima ? ddmm(l.ultima) : "—"} · {l.proxima ? <strong>{ddmm(l.proxima)}</strong> : "—"}

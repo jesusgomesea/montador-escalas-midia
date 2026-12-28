@@ -1,9 +1,11 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import type { Checklist } from "@/lib/escala/checklist.ts";
 import { diasEntre, rotuloLongo } from "@/lib/escala/datas.ts";
 import { Icone } from "../icones";
 import { Alerta, Secao, SeloEvento } from "../secao";
+import { ChecklistFuncao } from "./checklist-funcao";
 import { cancelarPedido, confirmarMinhaVaga, marcarDisponivel, pedirTroca, salvarIndisponibilidade } from "./actions";
 
 export type ItemVaga = {
@@ -20,6 +22,9 @@ export type ItemVaga = {
   turno: string;
   rotulo: string;
   nomeFuncao: string;
+  aprendiz?: boolean;
+  acompanhante?: string;
+  checklist?: Checklist;
   colegas: { rotulo: string; nome: string }[];
 };
 export type ItemPedido = {
@@ -296,7 +301,9 @@ function CartaoVaga({
               {v.rotulo}
             </span>
             Você{v.nomeFuncao ? ` · ${v.nomeFuncao}` : ""}
+            {v.aprendiz && " · em treinamento"}
           </p>
+          {v.acompanhante && <p className="mt-1">{v.acompanhante} acompanha você, em treinamento.</p>}
           <p className="apoio mt-1">
             {v.evento && <SeloEvento />}
             {v.escala}
@@ -319,7 +326,11 @@ function CartaoVaga({
         )}
       </div>
 
-      {pedido ? (
+      {v.checklist && <ChecklistFuncao chave={v.chave} funcao={v.nomeFuncao} checklist={v.checklist} />}
+
+      {v.aprendiz ? (
+        <p className="apoio">Você vai junto para aprender. Se não puder, avise um líder.</p>
+      ) : pedido ? (
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
           <span className="font-semibold">Pedido de troca enviado. Aguardando um líder.</span>
           <button className="botao-secundario" disabled={pendente} onClick={() => cancelar(pedido)}>
@@ -349,7 +360,7 @@ function CartaoVaga({
         </div>
       )}
 
-      {!pedido && podeTroca && aberto && (
+      {!v.aprendiz && !pedido && podeTroca && aberto && (
         <form
           className="flex max-w-xl flex-col gap-4 border-t border-borda pt-5"
           onSubmit={(e) => {

@@ -20,7 +20,7 @@ function blocos(semana: Semana, nome: (id: string) => string | undefined): Bloco
   const r: Bloco[] = [];
   let ultimaData: string | undefined;
   for (const c of semana.cultos) {
-    const linhas = c.vagas.map((v) => ({ rotulo: v.rotulo, nome: v.pessoaId ? (nome(v.pessoaId) ?? "—") : null }));
+    const linhas = c.vagas.map((v) => ({ rotulo: v.rotulo, nome: v.pessoaId ? `${nome(v.pessoaId) ?? "—"}${v.aprendizId ? ` + ${(nome(v.aprendizId) ?? "—").split(" ")[0]}` : ""}` : null }));
     const novoDia = evento && !!c.data && c.data !== ultimaData;
     if (novoDia) ultimaData = c.data;
     const ultimo = r[r.length - 1];

@@ -4,8 +4,11 @@ import { redirect } from "next/navigation";
 import { usuarioAtual, type Sessao } from "@/lib/auth/servidor.ts";
 import { Landing } from "./landing";
 import { pode } from "@/lib/auth/permissoes.ts";
-import { listarModelos, listarPedidos, listarSemanas, type ResumoSemana } from "@/lib/dados/escala.ts";
+import { confirmacoesValidas, lerSemana, listarModelos, listarPedidos, listarSemanas, listarVoluntarios, type ResumoSemana } from "@/lib/dados/escala.ts";
 import { ddmm, hoje, periodo, somarDias } from "@/lib/escala/datas.ts";
+import { aindaValem } from "@/lib/escala/minha.ts";
+import { faltamConfirmar, quandoEh } from "@/lib/escala/pendencias.ts";
+import { FaltaConfirmar, type LinhaPendente } from "./falta-confirmar";
 import { NovaSemana } from "./nova-semana";
 import { programacoesEntre } from "@/lib/dados/quadros-avisos.ts";
 import { ListaAvisos } from "./avisos";
@@ -37,16 +40,27 @@ async function Painel() {
 }
 
 async function PainelLogado({ u }: { u: Sessao }) {
-  const [escalas, modelos, pedidos, avisos, programacoes] = await Promise.all([
+  const cobra = pode(u, "escala", "trocar");
+  const [escalas, modelos, pedidos, avisos, programacoes, voluntarios] = await Promise.all([
     listarSemanas(),
     listarModelos(),
     listarPedidos(),
     avisosNaoLidos(u),
     pode(u, "escala", "editar") ? programacoesEntre(somarDias(hoje(), -7), somarDias(hoje(), 60)) : Promise.resolve([]),
+    cobra ? listarVoluntarios() : Promise.resolve([]),
   ]);
   // Pedidos de troca esperando o líder, por escala.
   const pendentes = new Map<string, number>();
   for (const p of pedidos) if (p.status === "pendente") pendentes.set(p.semanaId, (pendentes.get(p.semanaId) ?? 0) + 1);
+  // Quem ainda não confirmou que viu (sem quem já pediu troca).
+  const publicadas = cobra ? aindaValem(escalas, hoje()).filter((s) => s.status === "publicada") : [];
+  const docs = (await Promise.all(publicadas.map((s) => lerSemana(s.id)))).flatMap((r) => (r ? [r.dados] : []));
+  const comPedido = new Set(pedidos.filter((p) => p.status === "pendente").map((p) => `${p.semanaId}:${p.vagaId}`));
+  const cadastro = new Map(voluntarios.map((v) => [v.id, v]));
+  const faltam = faltamConfirmar(docs, await confirmacoesValidas(docs), hoje(), comPedido).flatMap((p): LinhaPendente[] => {
+    const v = cadastro.get(p.pessoaId);
+    return v ? [{ id: v.id, nome: v.nome, telefone: v.telefone, vagas: p.vagas.map((x) => ({ chave: x.vagaId, semanaId: x.semanaId, texto: `${x.rotulo} ${x.culto} · ${quandoEh(x)}` })) }] : [];
+  });
   const eventos = escalas.filter((s) => s.tipo === "evento");
   const semanas = escalas.filter((s) => s.tipo !== "evento");
   // Semanas fechadas ficam recolhidas no fim: o painel mostra primeiro o que ainda dá trabalho.
@@ -68,6 +82,7 @@ async function PainelLogado({ u }: { u: Sessao }) {
       </header>
 
       <ListaAvisos avisos={avisos} />
+      <FaltaConfirmar linhas={faltam} />
 
       {proximos.length > 0 && (
         <Secao titulo="Próximos eventos">

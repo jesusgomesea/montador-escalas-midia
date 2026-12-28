@@ -7,6 +7,7 @@ import { pode } from "@/lib/auth/permissoes.ts";
 import { Secao } from "../secao";
 import { Topo } from "../topo";
 import { MinhaEscala } from "./conteudo";
+import { LembretesAparelho } from "./lembretes-aparelho";
 
 export const metadata: Metadata = { title: "Minha escala · Mídia IBN Teresina" };
 
@@ -54,6 +55,7 @@ async function Conteudo() {
     <>
       {cabecalho}
       <MinhaEscala u={u} eu={u.voluntarioId} />
+      <LembretesAparelho />
       <div className="border-t border-borda pt-8">
         <Link href="/escala" className="link">
           Ver a escala completa da equipe
