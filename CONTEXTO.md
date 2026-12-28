@@ -77,5 +77,11 @@ Roteiro do voluntário: em Voluntários, cadastre a pessoa → em Usuários, "+ 
 - **Lembretes automáticos** (Minha escala → Ligar lembretes): notificação do navegador às 9h, na véspera e até 3 dias antes para quem não confirmou. Sem serviço pago. `netlify/functions/lembretes.mjs` (12h UTC) chama `/api/lembretes`; as chaves são criadas sozinhas em `config/push`. No iPhone, só com o portal na tela de início.
 - Ficaram para depois, por decisão do Eluan: escala que se monta sozinha e troca entre colegas.
 
+## Evolução 5: aba POPs (28/12/2026)
+- **POPs** (`/pops`): os procedimentos do ministério, sempre na versão que está valendo. Todos com conta leem; o Admin publica, atualiza e remove (dá para liberar ao Líder em Permissões).
+- PDF abre no navegador; PowerPoint é baixado. Até 4 MB (limite do Netlify para envio). O nome do arquivo já preenche código, título e versão.
+- Guardado no Blobs: ficha em `pops/<id>`, arquivo em `pops-arquivos/<id>/<arquivoId>`. Atualizar apaga o arquivo anterior.
+- Permissão nova não nasce escondida: ajuste salvo antes de o recurso existir usa o padrão nele (`completarConfig`).
+
 ## Prompt para colar no Claude Code
 "Leia CONTEXTO.md e o código desta pasta. Crie o projeto do portal (Next.js + Better Auth + Prisma + Tailwind v4) com a escala como primeiro módulo, seguindo as decisões. Antes de cada etapa, me explique o que vai acontecer e me pergunte o que importa. Responda em português."

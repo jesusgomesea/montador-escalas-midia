@@ -9,6 +9,7 @@ export const acoes = {
   modelo: ["ver", "criar", "editar", "remover"], // modelos de semana
   funcao: ["ver", "criar", "editar", "remover"], // funções das vagas (🖥️ Projeção, 📸 Fotos...)
   pessoal: ["ver", "disponibilidade", "troca"], // a própria escala de quem está ligado a um voluntário
+  pop: ["ver", "publicar", "remover"], // procedimentos (POPs) do ministério
 } as const;
 
 export type Recurso = keyof typeof acoes;
@@ -44,10 +45,12 @@ export const padrao: Record<Papel, Permissoes> = {
     modelo: ["ver", "criar"],
     funcao: ["ver"],
     pessoal: ["ver", "disponibilidade", "troca"],
+    pop: ["ver"],
   },
-  // Voluntário: só a própria escala.
+  // Voluntário: a própria escala e a leitura dos POPs.
   voluntario: {
     pessoal: ["ver", "disponibilidade", "troca"],
+    pop: ["ver"],
   },
 };
 
@@ -59,6 +62,7 @@ export const nomeRecurso: Record<Recurso, string> = {
   modelo: "Modelos de semana",
   funcao: "Funções",
   pessoal: "Minha escala",
+  pop: "POPs",
 };
 export const nomeAcao: { [R in Recurso]: Record<Acao<R>, string> } = {
   usuario: { ver: "Ver contas", criar: "Criar contas", editar: "Mudar papel e senha", bloquear: "Bloquear contas" },
@@ -79,6 +83,7 @@ export const nomeAcao: { [R in Recurso]: Record<Acao<R>, string> } = {
     disponibilidade: "Marcar em quais cultos pode servir",
     troca: "Pedir troca quando não puder",
   },
+  pop: { ver: "Ler os POPs", publicar: "Publicar e atualizar", remover: "Remover" },
 };
 
 export const RECURSOS = Object.keys(acoes) as Recurso[];
@@ -102,6 +107,21 @@ export function normalizarPermissoes(bruto: unknown): Permissoes {
 }
 
 export type ConfigPermissoes = Partial<Record<PapelEditavel, Permissoes>>;
+
+/**
+ * Um ajuste gravado antes de um recurso existir não diz nada sobre ele: nesse caso vale o padrão
+ * (senão a novidade nasceria escondida). `recursos` é a lista que existia quando o Admin salvou;
+ * os ajustes antigos não têm essa lista e são de antes dos POPs.
+ */
+export function completarConfig(papeis: ConfigPermissoes, recursos: readonly string[] = RECURSOS.filter((r) => r !== "pop")): ConfigPermissoes {
+  const novos = RECURSOS.filter((r) => !recursos.includes(r));
+  const saida: ConfigPermissoes = { ...papeis };
+  for (const p of PAPEIS_EDITAVEIS) {
+    const ajustado = papeis[p];
+    if (ajustado) saida[p] = { ...Object.fromEntries(novos.map((r) => [r, padrao[p][r] ?? []])), ...ajustado };
+  }
+  return saida;
+}
 
 /** Permissões efetivas de um papel, aplicando o que o Admin ajustou. */
 export function permissoesDe(papel: Papel, config?: ConfigPermissoes | null): Permissoes {

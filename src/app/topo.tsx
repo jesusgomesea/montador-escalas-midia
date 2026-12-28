@@ -19,6 +19,7 @@ export async function Topo({ usuario }: { usuario: Sessao }) {
     { href: "/gerenciador-avisos", texto: "Avisos", mostrar: pode(usuario, "escala", "editar") },
     { href: "/voluntarios", texto: "Voluntários", mostrar: pode(usuario, "voluntario", "ver") },
     { href: "/relatorio", texto: "Relatório", mostrar: veEscalas },
+    { href: "/pops", texto: "POPs", mostrar: pode(usuario, "pop", "ver") },
   ].filter((l) => l.mostrar);
   const conta = [
     { href: "/conta", texto: "Minha conta", mostrar: true },

@@ -22,7 +22,7 @@ export function usarArmazem(store: Store | null) {
  * fetch entregue ao SDK do Blobs: sem cache do Next e com a resposta já lida por inteiro.
  * Motivo: o Next troca o fetch global, e nele o `body.cancel()` que o SDK usa ao receber
  * 404 (chave inexistente) trava ~30 s e ainda dispara novas tentativas. Com o corpo já em
- * memória, o cancel é imediato. (Os blobs do portal são JSONs pequenos.)
+ * memória, o cancel é imediato. (Os blobs do portal são JSONs pequenos e os arquivos dos POPs, de até 4 MB.)
  */
 const SEM_CORPO = new Set([101, 204, 205, 304]);
 const fetchBlobs: typeof fetch = async (url, init) => {
@@ -97,6 +97,15 @@ export async function alterar<T>(chave: string, fn: (atual: T) => T, tentativas 
 
 export async function apagar(chave: string): Promise<void> {
   await armazem().delete(chave);
+}
+
+/** Arquivos (PDF, PowerPoint) guardados como vieram. */
+export async function gravarArquivo(chave: string, conteudo: ArrayBuffer): Promise<void> {
+  await armazem().set(chave, conteudo);
+}
+
+export async function lerArquivo(chave: string): Promise<ArrayBuffer | null> {
+  return armazem().get(chave, { type: "arrayBuffer" });
 }
 
 /** Todas as chaves com o prefixo (ex.: "voluntarios/"). */
